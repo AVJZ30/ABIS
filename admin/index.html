@@ -1,0 +1,30 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Administrador | Abi´ S DENIM</title><link rel="icon" href="../favicon.svg"><link rel="stylesheet" href="admin.css"></head>
+<body>
+<header class="header"><a class="brand" href="../">Abi´ S<span>DENIM</span></a><div class="header-actions"><a href="../" target="_blank" rel="noopener" class="ghost">Ver tienda ↗</a><button id="logout" class="ghost" hidden>Cerrar sesión</button></div></header>
+<main>
+<section id="loginPanel" class="login-panel"><div class="login-content"><div class="brand large">Abi´ S<span>DENIM</span></div><h1>Administrador</h1><p>Acceso exclusivo para el personal autorizado.</p><form id="loginForm"><label for="email">Correo electrónico</label><input id="email" type="email" required autocomplete="username" placeholder="correo@ejemplo.com"><label for="password">Contraseña</label><input id="password" type="password" required autocomplete="current-password" placeholder="Tu contraseña"><button id="loginSubmit" class="primary" type="submit">Ingresar</button></form><p id="loginStatus" class="status" role="status"></p></div></section>
+<section id="dashboard" hidden class="dashboard">
+<aside class="side"><div class="side-profile"><span class="avatar">A</span><div><strong>Administrador</strong><small id="userEmail"></small></div></div><a href="#inventario" class="side-link">Productos</a><a href="#editor" class="side-link">Nuevo producto</a></aside>
+<div class="workspace">
+<div class="page-title"><div><h1>Productos</h1><p>Gestiona el catálogo de Abi´ S DENIM.</p></div><button class="primary" id="newProduct">+ Nuevo producto</button></div>
+<div class="metrics"><div><small>Total de productos</small><strong id="countAll">0</strong></div><div><small>Publicados</small><strong id="countPublished">0</strong></div><div><small>En oferta</small><strong id="countOffers">0</strong></div></div>
+<div id="adminMessage" class="status" role="status"></div>
+<section id="editor" class="panel editor"><div class="panel-title"><h2 id="formTitle">Añadir producto</h2><button class="ghost" id="clearForm" type="button">Limpiar</button></div>
+<form id="productForm">
+<div class="form-grid">
+<div class="field full"><label for="name">Nombre del producto</label><input id="name" required maxlength="150" placeholder="Ej. Blusa blanca"></div>
+<div class="field"><label for="category">Categoría</label><select id="category" required><option>Blusas</option><option>Jeans</option></select></div>
+<div class="field"><label for="price">Precio normal (USD)</label><input id="price" type="number" min="0.01" max="99999999.99" step="0.01" required placeholder="0.00"></div>
+<div class="field"><label for="letterSizes">Tallas de letra</label><input id="letterSizes" placeholder="XS, S, M, L, XL"><small>Separa las tallas con comas.</small></div>
+<div class="field"><label for="numberSizes">Tallas numéricas</label><input id="numberSizes" inputmode="text" placeholder="34, 36, 38, 40"><small>Completa al menos un tipo de talla.</small></div>
+<div class="field full"><label for="colors">Colores disponibles</label><input id="colors" required placeholder="Negro, blanco, azul"></div>
+<div class="field toggle-box"><label class="check"><input id="onOffer" type="checkbox"> Producto en oferta</label><small>Activa un precio especial.</small></div>
+<div class="field" id="offerField" hidden><label for="offerPrice">Precio de oferta (USD)</label><input id="offerPrice" type="number" min="0.01" max="99999999.99" step="0.01" placeholder="0.00"></div>
+<div class="field full"><label for="imageInput">Foto del producto</label><div class="upload-area"><div id="preview" class="preview"><span>Sin imagen</span></div><div class="upload-controls"><input type="file" id="imageInput" accept="image/jpeg,image/png,image/webp,image/avif,image/bmp,image/gif,image/heic,image/heif"><p id="imageStatus">Selecciona una fotografía. Se optimizará automáticamente a WebP.</p></div></div></div>
+<div class="field full toggle-box"><label class="check"><input id="published" type="checkbox" checked> Publicar en la tienda</label><small>Desactívalo para guardar como borrador.</small></div>
+</div>
+<div class="form-actions"><button type="button" id="cancelEdit" class="ghost" hidden>Cancelar edición</button><button type="submit" id="saveProduct" class="primary">Guardar producto</button></div>
+</form></section>
+<section id="inventario" class="panel inventory"><div class="panel-title"><h2>Catálogo</h2><button id="reload" class="ghost">Actualizar</button></div><input type="search" id="adminSearch" placeholder="Buscar por nombre o categoría" aria-label="Buscar productos"><div id="productList" class="product-list"></div></section>
+</div></section></main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1"></script><script src="../supabase-config.js"></script><script src="admin.js"></script></body></html>

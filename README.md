@@ -1,13 +1,23 @@
-# ABIS 1925
+# Abi´ S DENIM
 
-Boutique de blusas y jeans. Sitio estático responsive en español, sin dependencias, listo para Netlify o GitHub Pages.
+Tienda responsive de blusas y jeans con catálogo Supabase y administración en /admin/.
 
-El catálogo está vacío por solicitud del negocio. No contiene productos, precios ni promociones de ejemplo. Las tres fotografías editoriales son imágenes ilustrativas, no fotografías de inventario.
+## Configuración
+1. Ejecutar todo el archivo `supabase.sql` en SQL Editor del proyecto indicado.
+2. En Authentication > Users > Add user, crear el correo y contraseña del administrador (sin habilitar registros públicos en la web).
+3. Ejecutar el siguiente SQL sustituyendo el correo real:
+   ```sql
+   insert into public.abis_admins (user_id)
+   select id from auth.users where lower(email) = lower('TU_CORREO@EJEMPLO.COM')
+   on conflict (user_id) do nothing;
+   ```
+4. Desplegar el repositorio en Netlify (publicación: raíz). Visitar /admin/ e iniciar sesión.
 
-## Publicar prendas reales
+La clave publishable se utiliza en el navegador. La autorización de escrituras reside en RLS y la tabla abis_admins; no hay claves secretas en el sitio. El panel no permite registros públicos. Se recomienda deshabilitar nuevos registros en Authentication si el proyecto solo sirve esta tienda.
 
-Agregar registros a `catalog.js` con id único, name, category (Blusas o Jeans), image (ruta a fotografía real), price (USD) y arreglos sizes y colors. El catálogo, los filtros, el detalle y la bolsa se actualizan automáticamente. No se procesan pagos: los pedidos se consultan por WhatsApp.
+## Productos
+Nombre, categoría, precio en USD, tallas de letra y numéricas, colores separados por comas, oferta opcional con precio menor al normal, imagen y publicación. El navegador convierte y valida el archivo WebP, con límite de 1800 px de lado mayor y 2 MB (fotos de origen hasta 25 MB). Los formatos admitidos dependen de lo que el navegador pueda decodificar; si no puede, muestra un error y no sube el original. Las fotos anteriores se retiran después de guardar correctamente. El escaparate consulta Supabase y recibe actualizaciones Realtime con respaldo de consulta cada 30 segundos mientras esté visible.
+
+Las imágenes de la portada son referenciales; el catálogo permanece vacío hasta que un administrador añada prendas reales. No se procesan pagos: la bolsa envía el pedido a WhatsApp.
 
 Para desarrollo local: `python -m http.server 8000`.
-
-WhatsApp: +593 99 915 9801. Instagram y TikTok: @abis.1925.
