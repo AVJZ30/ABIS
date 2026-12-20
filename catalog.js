@@ -27,9 +27,19 @@ async function fetchAbisCollections(){
   }
   return rows;
 }
+async function fetchAbisCategories(){
+  const db=getPublicDb(),rows=[],step=500;
+  for(let start=0;;start+=step){
+    const {data,error}=await db.from('abis_categories').select('name').order('created_at',{ascending:true}).order('name',{ascending:true}).range(start,start+step-1);
+    if(error&&['42P01','PGRST205'].includes(error.code))return ['Blusas','Jeans'];
+    if(error)throw error;rows.push(...data.map(x=>x.name));if(data.length<step)break;
+  }
+  return rows;
+}
 function watchAbisCatalog(onChange,onStatus){
   return getPublicDb().channel('abis-catalog-updates')
     .on('postgres_changes',{event:'*',schema:'public',table:ABIS_TABLE},onChange)
     .on('postgres_changes',{event:'*',schema:'public',table:'abis_catalogs'},onChange)
+    .on('postgres_changes',{event:'*',schema:'public',table:'abis_categories'},onChange)
     .subscribe(onStatus);
 }

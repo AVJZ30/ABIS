@@ -14,3 +14,5 @@ dialog{border:0;padding:0;background:var(--paper);color:var(--ink);max-height:94
 /* No decorative diagonal arrows; category links use typography and hover states. */
 .category-label{justify-content:flex-start}.category-card:hover .category-label{color:var(--brown)}.text-link{gap:0}.text-link span:empty{display:none}.button{gap:18px}.button span:empty{display:none}
 @media(max-width:640px){.catalog-toolbar{align-items:stretch}.filters{gap:19px}.search-wrap{width:100%}.search-wrap input{max-width:none;width:100%}.collection-filters{gap:7px}.collection-filters button{padding:9px 11px}.product-detail form .button{width:100%}}
+
+.filters{flex-wrap:wrap;row-gap:7px}.category-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.category-label span{overflow-wrap:anywhere}.nav a{max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}@media(max-width:640px){.nav a{max-width:none}.category-label{font-size:clamp(18px,5vw,25px)}}

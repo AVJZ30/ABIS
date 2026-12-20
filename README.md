@@ -26,3 +26,6 @@ Para desarrollo local: `python -m http.server 8000`.
 
 ## Registro de ventas
 Ejecuta también `supabase-ventas.sql` (no modifica productos). El administrador puede seleccionar prendas por foto, talla, color y cantidad y registrar una venta con el precio efectivo (oferta, si aplica). La base de datos guarda una copia histórica del nombre, variante, precio y cantidad, y los totales se agrupan usando el mes de Ecuador continental (America/Guayaquil). El historial es privado para administradores. El registro no descuenta inventario, ya que el catálogo actual no dispone de cantidades de stock. Si una foto de producto se reemplaza o elimina, el historial conserva sus datos, aunque la foto antigua puede dejar de existir.
+
+## Categorías administrables
+Ejecuta `supabase-categorias.sql` para conservar Blusas, Jeans y categorías existentes y habilitar nuevas categorías desde el panel. Los filtros de la tienda se actualizan automáticamente. Renombrar una categoría reasigna sus productos; eliminarla exige que no tenga productos asignados. La carpeta `favicon/` se deja vacía (salvo .gitkeep para que Git la conserve); el icono actual no se modifica.

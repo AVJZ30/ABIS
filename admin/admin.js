@@ -3,11 +3,12 @@ const $=id=>document.getElementById(id);
 const usd=n=>new Intl.NumberFormat('es-EC',{style:'currency',currency:'USD'}).format(Number(n));
 let db,items=[],editing=null,converted=null,conversion=null,previewURL=null,conversionVersion=0,busy=false,authorized=false;
 let collectionItems=[],editingCollection=null,catalogsReady=false;
+let categoryItems=['Blusas','Jeans'],editingCategory=null,categoriesReady=false;
 const MAX_INPUT=25*1024*1024,MAX_OUTPUT=2*1024*1024;
 function message(text='',type='info',id='adminMessage'){$(id).textContent=text;$(id).className='status '+type;}
 function nice(error){return error?.message||String(error||'Error inesperado.');}
-function setBusy(value){busy=value;['saveProduct','newProduct','clearForm','cancelEdit','reload','logout','imageInput','saveCollection','cancelCollection'].forEach(id=>$(id).disabled=value);document.querySelectorAll('.row-actions button').forEach(b=>b.disabled=value);$('saveCollection').disabled=value||!catalogsReady;}
-function showAuth(){authorized=false;items=[];editing=null;collectionItems=[];catalogsReady=false;if(typeof resetSalesSession==='function')resetSalesSession();$('dashboard').hidden=true;$('loginPanel').hidden=false;$('logout').hidden=true;$('password').value='';}
+function setBusy(value){busy=value;['saveProduct','newProduct','clearForm','cancelEdit','reload','logout','imageInput','saveCollection','cancelCollection','saveCategory','cancelCategory'].forEach(id=>$(id).disabled=value);document.querySelectorAll('.row-actions button').forEach(b=>b.disabled=value);$('saveCollection').disabled=value||!catalogsReady;$('saveCategory').disabled=value||!categoriesReady;document.querySelectorAll('#categoryList button').forEach(b=>b.disabled=value||!categoriesReady);}
+function showAuth(){authorized=false;items=[];editing=null;collectionItems=[];catalogsReady=false;categoryItems=['Blusas','Jeans'];editingCategory=null;categoriesReady=false;if(typeof resetSalesSession==='function')resetSalesSession();$('dashboard').hidden=true;$('loginPanel').hidden=false;$('logout').hidden=true;$('password').value='';}
 async function verifyAdmin(){
  const {data,error}=await db.auth.getUser();if(error||!data.user)throw new Error('Inicia sesión para continuar.');
  const {data:admin,error:adminError}=await db.from('abis_admins').select('user_id').eq('user_id',data.user.id).maybeSingle();
@@ -18,7 +19,7 @@ async function verifyAdmin(){
 async function enterDashboard(){
  const user=await verifyAdmin();
  authorized=true;$('userEmail').textContent=user.email||'';$('loginPanel').hidden=true;$('dashboard').hidden=false;$('logout').hidden=false;
- resetForm();resetCollectionForm();await Promise.all([loadCollections(),loadProducts()]);if(typeof initSales==='function')initSales();
+ resetForm();resetCollectionForm();resetCategoryForm();await Promise.all([loadCollections(),loadProducts(),loadCategories()]);if(typeof initSales==='function')initSales();
 }
 $('loginForm').addEventListener('submit',async e=>{
  e.preventDefault();if(!db)return;
@@ -85,7 +86,7 @@ $('imageInput').addEventListener('change',()=>{
 function split(value){return [...new Set(value.split(',').map(x=>x.trim()).filter(Boolean))];}
 function formData(){
  const name=$('name').value.trim(),category=$('category').value,price=Number($('price').value),sizes=split($('letterSizes').value).map(x=>x.toUpperCase()),numRaw=split($('numberSizes').value),colors=split($('colors').value);
- if(!name||!['Blusas','Jeans'].includes(category)||!Number.isFinite(price)||price<=0)throw new Error('Completa el nombre, categoría y precio válido.');
+ if(!name||!categoryItems.includes(category)||!Number.isFinite(price)||price<=0)throw new Error('Completa el nombre, categoría y precio válido.');
  if(numRaw.some(x=>!/^\d{1,3}$/.test(x)||Number(x)<=0||Number(x)>999))throw new Error('Las tallas numéricas deben ser números enteros separados por comas.');
  const numeric_sizes=[...new Set(numRaw.map(Number))],on_offer=$('onOffer').checked,offer_price=on_offer?Number($('offerPrice').value):null;
  if(!sizes.length&&!numeric_sizes.length)throw new Error('Ingresa al menos una talla de letra o numérica.');
@@ -142,10 +143,10 @@ async function loadProducts(){
  for(let start=0;;start+=step){const {data,error}=await db.from(ABIS_TABLE).select('*').order('created_at',{ascending:false}).order('id',{ascending:false}).range(start,start+step-1);
   if(error){message('No se pudo leer el catálogo: '+nice(error),'error');return false;}result.push(...data);if(data.length<step)break;
  }
- items=result;drawItems();if(typeof renderSaleProducts==='function')renderSaleProducts();return true;
+ items=result;drawItems();if(categoriesReady)drawCategories();if(typeof renderSaleProducts==='function')renderSaleProducts();return true;
 }
 $('adminSearch').addEventListener('input',drawItems);
-$('reload').addEventListener('click',async()=>{if(busy)return;setBusy(true);try{await loadCollections();if(await loadProducts())message('Catálogo actualizado.','success');}catch(error){message(nice(error),'error');}finally{setBusy(false);}});
+$('reload').addEventListener('click',async()=>{if(busy)return;setBusy(true);try{await Promise.all([loadCollections(),loadCategories()]);if(await loadProducts())message('Catálogo actualizado.','success');}catch(error){message(nice(error),'error');}finally{setBusy(false);}});
 function resetCollectionForm(){editingCollection=null;$('collectionForm').reset();$('collectionPublished').checked=true;$('cancelCollection').hidden=true;$('saveCollection').textContent='Crear catálogo';}
 $('cancelCollection').addEventListener('click',resetCollectionForm);
 function drawCollections(){
@@ -177,6 +178,47 @@ $('collectionForm').addEventListener('submit',async e=>{e.preventDefault();if(bu
 async function deleteCollection(c){if(busy||!catalogsReady||!confirm('¿Eliminar el catálogo "'+c.name+'"? Sus productos se conservarán.'))return;setBusy(true);try{
  const {error}=await db.from('abis_catalogs').delete().eq('id',c.id).select('id').single();if(error)throw error;if(editingCollection?.id===c.id)resetCollectionForm();await loadCollections();await loadProducts();message('Catálogo eliminado. Sus productos se conservaron.','success','collectionMessage');
  }catch(error){message(nice(error),'error','collectionMessage');}finally{setBusy(false);}
+}
+
+function resetCategoryForm(){editingCategory=null;$('categoryForm').reset();$('cancelCategory').hidden=true;$('saveCategory').textContent='Crear categoría';}
+$('cancelCategory').addEventListener('click',resetCategoryForm);
+function drawCategories(){
+ const select=$('category'),chosen=select.value;select.replaceChildren();
+ const blank=new Option('Seleccionar categoría','');blank.disabled=true;select.append(blank,...categoryItems.map(name=>new Option(name,name)));
+ select.value=categoryItems.includes(chosen)?chosen:'';
+ const list=$('categoryList');list.replaceChildren();
+ if(!categoryItems.length){const p=document.createElement('p');p.className='empty';p.textContent='Crea tu primera categoría.';list.append(p);}
+ for(const name of categoryItems){
+  const row=document.createElement('div');row.className='collection-row';const info=document.createElement('div'),title=document.createElement('strong'),count=document.createElement('small');
+  title.textContent=name;const n=items.filter(p=>p.category===name).length;count.textContent=n+(n===1?' producto':' productos');info.append(title,count);
+  const actions=document.createElement('div');actions.className='row-actions';
+  const edit=document.createElement('button');edit.type='button';edit.className='ghost';edit.textContent='Editar';edit.disabled=busy||!categoriesReady;edit.onclick=()=>{if(busy||!categoriesReady)return;editingCategory=name;$('categoryName').value=name;$('saveCategory').textContent='Guardar cambios';$('cancelCategory').hidden=false;$('categoryName').focus();};
+  const remove=document.createElement('button');remove.type='button';remove.className='ghost danger';remove.textContent='Eliminar';remove.disabled=busy||!categoriesReady;remove.onclick=()=>deleteCategory(name);actions.append(edit,remove);row.append(info,actions);list.append(row);
+ }
+}
+async function loadCategories(){
+ if(!authorized)return false;
+ const rows=[];for(let start=0;;start+=500){const {data,error}=await db.from('abis_categories').select('name').order('created_at',{ascending:true}).order('name',{ascending:true}).range(start,start+499);
+  if(error){categoriesReady=false;$('categoryName').disabled=true;$('saveCategory').disabled=true;message('Para administrar categorías, ejecuta supabase-categorias.sql en Supabase.','error','categoryMessage');drawCategories();return false;}rows.push(...data.map(x=>x.name));if(data.length<500)break;}
+ categoryItems=rows;categoriesReady=true;$('categoryName').disabled=false;$('saveCategory').disabled=busy;drawCategories();message('','info','categoryMessage');return true;
+}
+$('categoryForm').addEventListener('submit',async e=>{
+ e.preventDefault();if(busy||!authorized||!categoriesReady)return;
+ const name=$('categoryName').value.trim(),previous=editingCategory,selected=$('category').value;
+ if(!name||name.length>80||name.toLowerCase()==='todo'){message('Ingresa un nombre de categoría válido.','error','categoryMessage');return;}
+ if(categoryItems.some(x=>x.toLowerCase()===name.toLowerCase()&&x!==previous)){message('Ya existe esa categoría.','error','categoryMessage');return;}
+ setBusy(true);try{
+ const result=previous?await db.from('abis_categories').update({name}).eq('name',previous).select('name').single():await db.from('abis_categories').insert({name}).select('name').single();
+ if(result.error)throw result.error;resetCategoryForm();await loadCategories();await loadProducts();
+ if(previous&&selected===previous)$('category').value=name;
+ message('Categoría guardada.','success','categoryMessage');
+ }catch(error){message(nice(error),'error','categoryMessage');}finally{setBusy(false);}
+});
+async function deleteCategory(name){
+ if(busy||!categoriesReady)return;
+ if(items.some(p=>p.category===name)){message('Reasigna los productos de esta categoría antes de eliminarla.','error','categoryMessage');return;}
+ if(!confirm('¿Eliminar la categoría "'+name+'"?'))return;
+ setBusy(true);try{const {error}=await db.from('abis_categories').delete().eq('name',name).select('name').single();if(error)throw error;if(editingCategory===name)resetCategoryForm();await loadCategories();message('Categoría eliminada.','success','categoryMessage');}catch(error){message(error.code==='23503'?'Reasigna primero los productos de esta categoría.':nice(error),'error','categoryMessage');}finally{setBusy(false);}
 }
 (async()=>{
  try{db=createAbisClient(true);const {data,error}=await db.auth.getSession();if(error)throw error;if(data.session){try{await enterDashboard();}catch(error){await db.auth.signOut();showAuth();message(nice(error),'error','loginStatus');}}else showAuth();

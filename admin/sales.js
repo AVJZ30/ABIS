@@ -132,16 +132,16 @@ saleEl('salesMonth').addEventListener('change',()=>{const value=saleEl('salesMon
 saleEl('currentMonth').addEventListener('click',()=>selectMonth(currentSalesMonth(),true));
 saleEl('refreshSales').addEventListener('click',loadSales);
 function showAdminView(view){
- if(!['products','collections','sales'].includes(view))view='products';
+ if(!['products','collections','sales','categories'].includes(view))view='products';
  viewName=view;
  document.querySelectorAll('[data-admin-view]').forEach(el=>el.hidden=el.dataset.adminView!==view);
  document.querySelectorAll('[data-view-link]').forEach(a=>{if(a.dataset.viewLink===view&&a.getAttribute('href')!=='#editor')a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');});
  if(view==='sales'){renderSaleProducts();renderSaleCart();if(authorized){if(!salesMonth)selectMonth(currentSalesMonth(),true);else loadSales();}}
 }
 function routeAdminView(){
- const hash=location.hash,view=hash==='#ventas'?'sales':hash==='#catalogos'?'collections':'products';
+ const hash=location.hash,view=hash==='#ventas'?'sales':hash==='#catalogos'?'collections':hash==='#categorias'?'categories':'products';
  showAdminView(view);
- if(hash){const target=document.querySelector(hash==='#ventas'?'#ventas':hash==='#catalogos'?'#catalogos':hash==='#editor'?'#editor':'#inventario');if(target)requestAnimationFrame(()=>target.scrollIntoView({block:'start'}));}
+ if(hash){const target=document.querySelector(hash==='#ventas'?'#ventas':hash==='#catalogos'?'#catalogos':hash==='#categorias'?'#categorias':hash==='#editor'?'#editor':'#inventario');if(target)requestAnimationFrame(()=>target.scrollIntoView({block:'start'}));}
 }
 document.querySelectorAll('[data-view-link]').forEach(a=>a.addEventListener('click',()=>showAdminView(a.dataset.viewLink)));
 window.addEventListener('hashchange',routeAdminView);
