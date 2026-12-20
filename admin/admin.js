@@ -8,7 +8,7 @@ const MAX_INPUT=25*1024*1024,MAX_OUTPUT=2*1024*1024;
 function message(text='',type='info',id='adminMessage'){$(id).textContent=text;$(id).className='status '+type;}
 function nice(error){return error?.message||String(error||'Error inesperado.');}
 function setBusy(value){busy=value;['saveProduct','newProduct','clearForm','cancelEdit','reload','logout','imageInput','saveCollection','cancelCollection','saveCategory','cancelCategory'].forEach(id=>$(id).disabled=value);document.querySelectorAll('.row-actions button').forEach(b=>b.disabled=value);$('saveCollection').disabled=value||!catalogsReady;$('saveCategory').disabled=value||!categoriesReady;document.querySelectorAll('#categoryList button').forEach(b=>b.disabled=value||!categoriesReady);}
-function showAuth(){authorized=false;items=[];editing=null;collectionItems=[];catalogsReady=false;categoryItems=['Blusas','Jeans'];editingCategory=null;categoriesReady=false;if(typeof resetSalesSession==='function')resetSalesSession();$('dashboard').hidden=true;$('loginPanel').hidden=false;$('logout').hidden=true;$('password').value='';}
+function showAuth(){$('sessionLoading').hidden=true;authorized=false;items=[];editing=null;collectionItems=[];catalogsReady=false;categoryItems=['Blusas','Jeans'];editingCategory=null;categoriesReady=false;if(typeof resetSalesSession==='function')resetSalesSession();$('dashboard').hidden=true;$('loginPanel').hidden=false;$('logout').hidden=true;$('password').value='';}
 async function verifyAdmin(){
  const {data,error}=await db.auth.getUser();if(error||!data.user)throw new Error('Inicia sesión para continuar.');
  const {data:admin,error:adminError}=await db.from('abis_admins').select('user_id').eq('user_id',data.user.id).maybeSingle();
@@ -18,7 +18,7 @@ async function verifyAdmin(){
 }
 async function enterDashboard(){
  const user=await verifyAdmin();
- authorized=true;$('userEmail').textContent=user.email||'';$('loginPanel').hidden=true;$('dashboard').hidden=false;$('logout').hidden=false;
+ authorized=true;$('sessionLoading').hidden=true;$('userEmail').textContent=user.email||'';$('loginPanel').hidden=true;$('dashboard').hidden=false;$('logout').hidden=false;
  resetForm();resetCollectionForm();resetCategoryForm();await Promise.all([loadCollections(),loadProducts(),loadCategories()]);if(typeof initSales==='function')initSales();
 }
 $('loginForm').addEventListener('submit',async e=>{
