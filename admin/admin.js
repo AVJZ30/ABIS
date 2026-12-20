@@ -7,7 +7,7 @@ const MAX_INPUT=25*1024*1024,MAX_OUTPUT=2*1024*1024;
 function message(text='',type='info',id='adminMessage'){$(id).textContent=text;$(id).className='status '+type;}
 function nice(error){return error?.message||String(error||'Error inesperado.');}
 function setBusy(value){busy=value;['saveProduct','newProduct','clearForm','cancelEdit','reload','logout','imageInput','saveCollection','cancelCollection'].forEach(id=>$(id).disabled=value);document.querySelectorAll('.row-actions button').forEach(b=>b.disabled=value);$('saveCollection').disabled=value||!catalogsReady;}
-function showAuth(){authorized=false;items=[];editing=null;collectionItems=[];catalogsReady=false;$('dashboard').hidden=true;$('loginPanel').hidden=false;$('logout').hidden=true;$('password').value='';}
+function showAuth(){authorized=false;items=[];editing=null;collectionItems=[];catalogsReady=false;if(typeof resetSalesSession==='function')resetSalesSession();$('dashboard').hidden=true;$('loginPanel').hidden=false;$('logout').hidden=true;$('password').value='';}
 async function verifyAdmin(){
  const {data,error}=await db.auth.getUser();if(error||!data.user)throw new Error('Inicia sesión para continuar.');
  const {data:admin,error:adminError}=await db.from('abis_admins').select('user_id').eq('user_id',data.user.id).maybeSingle();
@@ -18,7 +18,7 @@ async function verifyAdmin(){
 async function enterDashboard(){
  const user=await verifyAdmin();
  authorized=true;$('userEmail').textContent=user.email||'';$('loginPanel').hidden=true;$('dashboard').hidden=false;$('logout').hidden=false;
- resetForm();resetCollectionForm();await Promise.all([loadCollections(),loadProducts()]);
+ resetForm();resetCollectionForm();await Promise.all([loadCollections(),loadProducts()]);if(typeof initSales==='function')initSales();
 }
 $('loginForm').addEventListener('submit',async e=>{
  e.preventDefault();if(!db)return;
@@ -142,7 +142,7 @@ async function loadProducts(){
  for(let start=0;;start+=step){const {data,error}=await db.from(ABIS_TABLE).select('*').order('created_at',{ascending:false}).order('id',{ascending:false}).range(start,start+step-1);
   if(error){message('No se pudo leer el catálogo: '+nice(error),'error');return false;}result.push(...data);if(data.length<step)break;
  }
- items=result;drawItems();return true;
+ items=result;drawItems();if(typeof renderSaleProducts==='function')renderSaleProducts();return true;
 }
 $('adminSearch').addEventListener('input',drawItems);
 $('reload').addEventListener('click',async()=>{if(busy)return;setBusy(true);try{await loadCollections();if(await loadProducts())message('Catálogo actualizado.','success');}catch(error){message(nice(error),'error');}finally{setBusy(false);}});

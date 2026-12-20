@@ -23,3 +23,6 @@ Nombre, categoría, precio en USD, tallas de letra y numéricas, colores separad
 La portada y categorías utilizan exclusivamente fotos de productos publicados, elegidas al azar al entrar y conservadas durante la visita mientras sigan publicadas. Sin productos no se muestran fotos. No se procesan pagos: la bolsa envía el pedido a WhatsApp.
 
 Para desarrollo local: `python -m http.server 8000`.
+
+## Registro de ventas
+Ejecuta también `supabase-ventas.sql` (no modifica productos). El administrador puede seleccionar prendas por foto, talla, color y cantidad y registrar una venta con el precio efectivo (oferta, si aplica). La base de datos guarda una copia histórica del nombre, variante, precio y cantidad, y los totales se agrupan usando el mes de Ecuador continental (America/Guayaquil). El historial es privado para administradores. El registro no descuenta inventario, ya que el catálogo actual no dispone de cantidades de stock. Si una foto de producto se reemplaza o elimina, el historial conserva sus datos, aunque la foto antigua puede dejar de existir.
