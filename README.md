@@ -13,11 +13,13 @@ Tienda responsive de blusas y jeans con catálogo Supabase y administración en 
    ```
 4. Desplegar el repositorio en Netlify (publicación: raíz). Visitar /admin/ e iniciar sesión.
 
+Para añadir el administrador de catálogos, ejecuta también `supabase-catalogos.sql` después del SQL inicial. Es una actualización no destructiva: crea catálogos y permite asignar cada producto a uno de ellos. Ocultar un catálogo solo oculta el filtro; eliminarlo conserva sus productos.
+
 La clave publishable se utiliza en el navegador. La autorización de escrituras reside en RLS y la tabla abis_admins; no hay claves secretas en el sitio. El panel no permite registros públicos. Se recomienda deshabilitar nuevos registros en Authentication si el proyecto solo sirve esta tienda.
 
 ## Productos
-Nombre, categoría, precio en USD, tallas de letra y numéricas, colores separados por comas, oferta opcional con precio menor al normal, imagen y publicación. El navegador convierte y valida el archivo WebP, con límite de 1800 px de lado mayor y 2 MB (fotos de origen hasta 25 MB). Los formatos admitidos dependen de lo que el navegador pueda decodificar; si no puede, muestra un error y no sube el original. Las fotos anteriores se retiran después de guardar correctamente. El escaparate consulta Supabase y recibe actualizaciones Realtime con respaldo de consulta cada 30 segundos mientras esté visible.
+Nombre, categoría, precio en USD, tallas de letra y numéricas, colores separados por comas, oferta opcional con precio menor al normal, imagen y publicación. El navegador convierte y valida el archivo WebP, con límite de 1800 px de lado mayor y 2 MB (fotos de origen hasta 25 MB). Los formatos admitidos dependen de lo que el navegador pueda decodificar; si no puede, muestra un error y no sube el original. Las fotos anteriores se retiran después de guardar correctamente. El escaparate se actualiza mediante eventos Realtime y consultas de respaldo (10 segundos con conexión Realtime, 5 segundos si está desconectada) mientras está visible. Carga las prendas en bloques de 24 y las fotos bajo demanda.
 
-Las imágenes de la portada son referenciales; el catálogo permanece vacío hasta que un administrador añada prendas reales. No se procesan pagos: la bolsa envía el pedido a WhatsApp.
+La portada y categorías utilizan exclusivamente fotos de productos publicados, elegidas al azar al entrar y conservadas durante la visita mientras sigan publicadas. Sin productos no se muestran fotos. No se procesan pagos: la bolsa envía el pedido a WhatsApp.
 
 Para desarrollo local: `python -m http.server 8000`.

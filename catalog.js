@@ -1,28 +1,35 @@
 'use strict';
 let publicDb = null;
+function getPublicDb(){return publicDb ||= createAbisClient(false);}
 async function fetchAbisProducts() {
-  if (!publicDb) publicDb = createAbisClient(false);
-  const rows = [];
-  const step = 500;
-  for (let start = 0; ; start += step) {
-    const {data,error} = await publicDb.from(ABIS_TABLE)
-      .select('id,name,category,price,sizes,numeric_sizes,colors,on_offer,offer_price,image_path,created_at')
+  const db=getPublicDb(),rows=[],step=500;
+  const baseFields='id,name,category,price,sizes,numeric_sizes,colors,on_offer,offer_price,image_path,created_at';
+  let fields=baseFields+',catalog_id';
+  for(let start=0;;start+=step){
+    let {data,error}=await db.from(ABIS_TABLE).select(fields)
       .eq('published',true).order('created_at',{ascending:false}).order('id',{ascending:false}).range(start,start+step-1);
-    if (error) throw error;
-    rows.push(...data);
-    if (data.length < step) break;
+    if(error&&start===0&&['42703','PGRST204'].includes(error.code)){fields=baseFields;({data,error}=await db.from(ABIS_TABLE).select(fields).eq('published',true).order('created_at',{ascending:false}).order('id',{ascending:false}).range(start,start+step-1));}
+    if(error)throw error;
+    rows.push(...data);if(data.length<step)break;
   }
-  return rows.map(p => ({
-    id:p.id,name:p.name,category:p.category,regularPrice:Number(p.price),
-    price:p.on_offer&&p.offer_price!=null?Number(p.offer_price):Number(p.price),
-    onOffer:p.on_offer&&p.offer_price!=null,
-    image:abisImageURL(publicDb,p.image_path),
-    sizes:[...new Set([...(p.sizes||[]).map(String),...(p.numeric_sizes||[]).map(String)])],
-    colors:(p.colors||[]).map(String)
+  return rows.map(p=>({
+    id:p.id,name:p.name,category:p.category,catalogId:p.catalog_id,regularPrice:Number(p.price),
+    price:p.on_offer&&p.offer_price!=null?Number(p.offer_price):Number(p.price),onOffer:p.on_offer&&p.offer_price!=null,
+    image:abisImageURL(db,p.image_path),sizes:[...new Set([...(p.sizes||[]).map(String),...(p.numeric_sizes||[]).map(String)])],colors:(p.colors||[]).map(String)
   }));
 }
-function watchAbisCatalog(onChange) {
-  if (!publicDb) return;
-  return publicDb.channel('abis-catalog-updates')
-    .on('postgres_changes',{event:'*',schema:'public',table:ABIS_TABLE},onChange).subscribe();
+async function fetchAbisCollections(){
+  const db=getPublicDb(),rows=[],step=500;
+  for(let start=0;;start+=step){
+    const {data,error}=await db.from('abis_catalogs').select('id,name').eq('published',true).order('created_at',{ascending:false}).order('id',{ascending:false}).range(start,start+step-1);
+    if(error&&['42P01','PGRST205'].includes(error.code))return [];
+    if(error)throw error;rows.push(...data);if(data.length<step)break;
+  }
+  return rows;
+}
+function watchAbisCatalog(onChange,onStatus){
+  return getPublicDb().channel('abis-catalog-updates')
+    .on('postgres_changes',{event:'*',schema:'public',table:ABIS_TABLE},onChange)
+    .on('postgres_changes',{event:'*',schema:'public',table:'abis_catalogs'},onChange)
+    .subscribe(onStatus);
 }
