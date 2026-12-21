@@ -142,8 +142,11 @@ $('heroImage').addEventListener('error',()=>{
 
 const shippingOptions=$('shippingOptions'),shippingToggle=$('shippingToggle');
 shippingToggle.addEventListener('click',()=>{
- const open=shippingOptions.hidden;shippingOptions.hidden=!open;shippingToggle.setAttribute('aria-expanded',String(open));
- $('envios').classList.toggle('options-open',open);
+ const open=shippingToggle.getAttribute('aria-expanded')!=='true';
+ shippingToggle.setAttribute('aria-expanded',String(open));
+ shippingOptions.setAttribute('aria-hidden',String(!open));
+ shippingOptions.inert=!open;
+ shippingOptions.classList.toggle('is-open',open);
 });
 for(const image of shippingOptions.querySelectorAll('img'))image.addEventListener('error',()=>{image.hidden=true;image.parentElement.textContent='in';});
 const shippingVideo=$('shippingVideo');
