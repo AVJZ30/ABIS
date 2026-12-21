@@ -1,3 +1,3 @@
-# Fondos de la portada
+# Multimedia de Abi´ S DENIM
 
-Sube aquí fotografías JPG, JPEG, PNG, WebP, AVIF o videos MP4 y WebM. Puedes usar cualquier nombre. Netlify detecta los archivos automáticamente al desplegar la tienda y se elige uno al azar por visita. No edites lista.js: se genera durante el despliegue.
+Sube aquí imágenes JPG, JPEG, PNG, WebP o AVIF para la portada y videos MP4 o WebM para Envíos. Puedes utilizar cualquier nombre. Netlify los detecta automáticamente al desplegar. Las imágenes se eligen al azar; los videos se reproducen en la sección Envíos. No edites lista.js: se genera durante el despliegue.
