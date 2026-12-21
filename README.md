@@ -33,3 +33,7 @@ Ejecuta `supabase-categorias.sql` para conservar Blusas, Jeans y categorías exi
 
 ## Multimedia y tallas
 Ejecuta `supabase-multimedia.sql` para habilitar hasta 8 fotos WebP por producto, 2 videos MP4/WebM (20 MB cada uno) y un video de TikTok por enlace completo o ID. La primera foto se usa como portada; el editor permite recorte, desplazamiento, zoom, rotación y brillo. El catálogo descarga las fotos bajo demanda y solo carga el reproductor al seleccionarlo. No se descargan videos de TikTok. Blusas usan tallas por letras, jeans por números; para otras categorías se permiten ambas.
+
+
+### Portada y envíos
+Ejecuta `supabase-portada-envios.sql` después de la configuración base. En el panel, abre **Portada y envíos**, sube una fotografía (WebP automático) o un video MP4/WebM (máximo 20 MB), escribe las condiciones de envío y guarda. La portada y la información se actualizan sin recargar. El video se reproduce sin sonido, respetando la preferencia de movimiento reducido. Para recuperar la portada aleatoria del catálogo, quita el fondo personalizado.
