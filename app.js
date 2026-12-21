@@ -108,7 +108,7 @@ $('heroImage').addEventListener('error',()=>{
  folderBackgrounds=folderBackgrounds.filter(item=>item!==folderBackground);folderBackground=chooseFolderBackground();updateEditorialImages();
 });
 const shippingVideo=$('shippingVideo');
-let shippingVideos=[],shippingCurrent='',shippingVisible=false,shippingUserPaused=false;
+let shippingVideos=[],shippingCurrent='',shippingVisible=false;
 const shippingFailed=new Set();
 function updateShippingVideos(){
  const local=folderBackgrounds.filter(item=>item.type==='video').map(item=>item.url).filter(url=>!shippingFailed.has(url));
@@ -116,7 +116,6 @@ function updateShippingVideos(){
  shippingVideos=[...new Set(local.length?local:custom&&!shippingFailed.has(custom)?[custom]:[])];
  if(!shippingVideos.includes(shippingCurrent))shippingCurrent=shippingVideos[0]||'';
  $('shippingMedia').hidden=!shippingCurrent;$('envios').classList.toggle('has-video',!!shippingCurrent);
- $('shippingPause').hidden=!shippingCurrent;
  shippingVideo.loop=shippingVideos.length===1;
  if(!shippingCurrent){if(shippingVideo.hasAttribute('src')){shippingVideo.pause();shippingVideo.removeAttribute('src');shippingVideo.load();}return;}
  if(shippingVisible)loadShippingVideo();
@@ -125,7 +124,7 @@ function loadShippingVideo(forcePlay=false){
  if(!shippingCurrent)return;
  const changed=shippingVideo.getAttribute('src')!==shippingCurrent;
  if(changed){shippingVideo.src=shippingCurrent;shippingVideo.muted=true;}
- if(!shippingUserPaused&&((changed&&!reducedMotion)||forcePlay))shippingVideo.play().catch(()=>{});
+ if((changed&&!reducedMotion)||forcePlay)shippingVideo.play().catch(()=>{});
 }
 function changeShippingVideo(delta){
  if(shippingVideos.length<2)return;
@@ -133,16 +132,6 @@ function changeShippingVideo(delta){
  shippingCurrent=shippingVideos[(current+delta+shippingVideos.length)%shippingVideos.length];
  loadShippingVideo(!reducedMotion);
 }
-const shippingPause=$('shippingPause');
-function updateShippingPause(){
- const paused=shippingVideo.paused;
- shippingPause.setAttribute('aria-label',paused?'Reproducir video':'Pausar video');
- shippingPause.title=paused?'Reproducir video':'Pausar video';
- shippingPause.querySelector('path').setAttribute('d',paused?'M8 5l11 7-11 7z':'M9 5v14M15 5v14');
-}
-shippingPause.onclick=()=>{if(shippingVideo.paused){shippingUserPaused=false;shippingVisible=true;loadShippingVideo(true);}else{shippingUserPaused=true;shippingVideo.pause();}};
-for(const event of ['play','pause','ended','emptied'])shippingVideo.addEventListener(event,updateShippingPause);
-updateShippingPause();
 shippingVideo.addEventListener('ended',()=>{if(!reducedMotion)changeShippingVideo(1);});
 shippingVideo.addEventListener('error',()=>{const url=shippingVideo.getAttribute('src');if(!url)return;shippingFailed.add(url);updateShippingVideos();});
 if('IntersectionObserver' in window){
