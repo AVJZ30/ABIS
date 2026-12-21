@@ -37,19 +37,13 @@
     <div id="collectionFilters" class="collection-filters" aria-label="Catálogos" hidden></div><div id="productGrid" class="product-grid" aria-live="polite"></div>
     <button id="moreProducts" class="catalog-retry more-products" hidden>Ver más productos</button><div id="emptyState" class="empty-state"><div class="empty-symbol" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M20 13a4 4 0 1 1 7 2.5L24 19v2L6 31c-2 1.4-1.5 4 1 4h34c2.5 0 3-2.6 1-4L24 21"/></svg></div><h3 id="emptyTitle">Cargando catálogo…</h3><p id="emptyDescription">Un momento, estamos consultando las prendas.</p><a class="text-link" href="https://chat.whatsapp.com/IivouF03MqBKcHaU1ZRCPV?mode=gi_t" target="_blank" rel="noopener">Únete a nuestro grupo </a><div><button id="retryCatalog" class="catalog-retry" hidden>Reintentar</button></div></div>
   </section>
-  <section id="envios" class="shipping section-wrap"><div class="shipping-copy"><h2>Envíos</h2><p id="shippingText">En Guayaquil contamos con motorizado; el precio depende de tu ubicación. En otras ciudades y provincias enviamos por Servientrega.</p><button id="shippingToggle" class="button primary" type="button" aria-expanded="false" aria-controls="shippingQuote">Consultar envío</button></div><div class="shipping-media" id="shippingMedia" hidden><video id="shippingVideo" tabindex="-1" aria-hidden="true" muted playsinline preload="none" aria-label="Video de envíos de Abi´ S DENIM"></video></div></section>
-  <section id="shippingQuote" class="shipping-quote section-wrap" aria-labelledby="shippingQuoteTitle" hidden>
- <div class="quote-heading"><h2 id="shippingQuoteTitle">¿Dónde quieres recibir tu pedido?</h2><button class="quote-close" id="shippingClose" type="button" aria-label="Cerrar consulta de envío">×</button></div>
- <form id="shippingForm" class="quote-form"><div class="quote-fields">
- <label for="shippingProvince">Provincia<select id="shippingProvince" required><option value="">Selecciona tu provincia</option></select></label>
- <label id="guayasCityField" for="guayasCity" hidden>Ciudad<select id="guayasCity"><option value="">Selecciona tu ciudad</option><option value="Guayaquil">Guayaquil</option><option value="otra">Otra ciudad</option></select></label>
- <label id="shippingCityField" for="shippingCity" hidden>Ciudad o cantón<input id="shippingCity" type="text" placeholder="Ej. Cuenca" maxlength="80" autocomplete="address-level2"></label>
- <label id="shippingSectorField" for="shippingSector" hidden>Sector o dirección de entrega<input id="shippingSector" type="text" maxlength="180" placeholder="Ej. Alborada, etapa y referencia" autocomplete="address-line1"></label>
- </div><div id="shippingEstimate" class="quote-result" aria-live="polite" hidden><div><span id="quoteMethod"></span><strong id="quotePrice"></strong><p id="quoteDescription"></p></div></div>
- <button class="button primary" id="shippingAsk" type="submit" disabled>Consultar por WhatsApp</button>
- </form>
- </section>
- <section class="community" id="contacto">
+  <section id="envios" class="shipping section-wrap"><div class="shipping-copy"><h2>Envíos</h2><p id="shippingText">Elige cómo quieres recibir tu pedido.</p><button id="shippingToggle" class="button primary" type="button" aria-expanded="false" aria-controls="shippingOptions">Consultar opciones de envío</button>
+ <div id="shippingOptions" class="delivery-options" hidden>
+ <details class="delivery-option" name="delivery-method"><summary><span class="delivery-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 7h12v11H3zM15 10h4l3 4v4h-7M7 18a2 2 0 1 0 0 4 2 2 0 0 0 0-4M18 18a2 2 0 1 0 0 4 2 2 0 0 0 0-4"/></svg></span><span>Servientrega</span><span class="delivery-chevron" aria-hidden="true"></span></summary><div class="delivery-description"><strong>Envíos a otras ciudades y provincias</strong><p>Tarifa de referencia: <b>$6,80</b>. El precio final se confirma según el destino y las características del pedido.</p></div></details>
+ <details class="delivery-option" name="delivery-method"><summary><span class="delivery-icon indrive-brand" aria-hidden="true"><img src="https://indrive.com/images/logo/logo-icon--dark.svg" alt="" loading="lazy"></span><span>inDrive</span><span class="delivery-chevron" aria-hidden="true"></span></summary><div class="delivery-description"><strong>Entregas dentro de Guayaquil</strong><p>El costo del motorizado depende de tu ubicación. Coordinamos el valor de la entrega antes de confirmar tu pedido.</p></div></details>
+ <details class="delivery-option" name="delivery-method"><summary><span class="delivery-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 21s7-6.1 7-12A7 7 0 0 0 5 9c0 5.9 7 12 7 12Z"/><circle cx="12" cy="9" r="2.5"/></svg></span><span>Entrega presencial en la UG</span><span class="delivery-chevron" aria-hidden="true"></span></summary><div class="delivery-description"><strong>Universidad de Guayaquil</strong><p>Entrega presencial coordinada previamente. El punto de encuentro y horario se confirman al realizar el pedido.</p></div></details>
+ </div></div><div class="shipping-media" id="shippingMedia" hidden><video id="shippingVideo" tabindex="-1" aria-hidden="true" muted playsinline preload="none" aria-label="Video de envíos de Abi´ S DENIM"></video></div></section>
+  <section class="community" id="contacto">
     <div class="community-inner reveal"><div><p class="kicker">ESTAMOS CERCA</p><h2>Hablemos de tu<br><i>próximo look.</i></h2><p>Estamos en WhatsApp para ayudarte.</p></div><a class="button light" href="https://wa.me/593999159801" target="_blank" rel="noopener">Escríbenos por WhatsApp </a></div>
   </section>
 </main>
@@ -59,7 +53,7 @@
 <dialog id="productDetail" class="product-detail purchase-detail" aria-labelledby="detailTitle"><button class="icon-button close-button" data-close="productDetail" aria-label="Cerrar detalle" autofocus>×</button><div class="detail-gallery"><div class="detail-viewer"><img id="detailImage" alt="" decoding="async"></div><div id="detailThumbnails" class="quick-thumbs" role="group" aria-label="Fotos del producto" hidden></div></div><div class="detail-content"><h2 id="detailTitle"></h2><p id="detailPrice"></p><div id="detailOptions"></div></div></dialog>
 <button class="mobile-bag" id="openMobileBag" type="button" aria-label="Abrir bolsa de compras"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16l1 13H3L4 8Z M8 8V6a4 4 0 0 1 8 0v2"/></svg><span>Mi bolsa</span><span id="mobileCartCount" class="mobile-bag-count">0</span></button>
 <div class="toast" id="toast" role="status"></div>
-<script defer src="fondos/lista.js"></script><script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1"></script><script defer src="supabase-config.js"></script><script defer src="catalog.js"></script><script defer src="shipping-rates.js"></script><script defer src="app.js"></script>
+<script defer src="fondos/lista.js"></script><script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1"></script><script defer src="supabase-config.js"></script><script defer src="catalog.js"></script><script defer src="app.js"></script>
 </body></html>
 
 
