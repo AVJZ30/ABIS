@@ -4,7 +4,7 @@ function getPublicDb(){return publicDb ||= createAbisClient(false);}
 async function fetchAbisProducts() {
   const db=getPublicDb(),rows=[],step=500;
   const baseFields='id,name,category,price,sizes,numeric_sizes,colors,on_offer,offer_price,image_path,created_at';
-  const mediaFields=',extra_image_paths,video_paths,tiktok_id';
+  const mediaFields=',extra_image_paths';
   const fieldOptions=[baseFields+',catalog_id'+mediaFields,baseFields+mediaFields,baseFields+',catalog_id',baseFields];let fieldIndex=0,fields=fieldOptions[0];
   for(let start=0;;start+=step){
     let {data,error}=await db.from(ABIS_TABLE).select(fields)
@@ -16,7 +16,7 @@ async function fetchAbisProducts() {
   return rows.map(p=>({
     id:p.id,name:p.name,category:p.category,catalogId:p.catalog_id,regularPrice:Number(p.price),
     price:p.on_offer&&p.offer_price!=null?Number(p.offer_price):Number(p.price),onOffer:p.on_offer&&p.offer_price!=null,
-    image:abisImageURL(db,p.image_path),images:[...new Set([p.image_path,...(p.extra_image_paths||[])].map(path=>abisImageURL(db,path)).filter(Boolean))],videos:(p.video_paths||[]).map(path=>abisVideoURL(db,path)).filter(Boolean),tiktokId:abisTikTokId(p.tiktok_id),sizes:[...new Set([...(p.sizes||[]).map(String),...(p.numeric_sizes||[]).map(String)])],colors:(p.colors||[]).map(String)
+    image:abisImageURL(db,p.image_path),images:[...new Set([p.image_path,...(p.extra_image_paths||[])].map(path=>abisImageURL(db,path)).filter(Boolean))],sizes:[...new Set([...(p.sizes||[]).map(String),...(p.numeric_sizes||[]).map(String)])],colors:(p.colors||[]).map(String)
   }));
 }
 async function fetchAbisCollections(){
@@ -42,6 +42,15 @@ function watchAbisCatalog(onChange,onStatus){
     .on('postgres_changes',{event:'*',schema:'public',table:ABIS_TABLE},onChange)
     .on('postgres_changes',{event:'*',schema:'public',table:'abis_catalogs'},onChange)
     .on('postgres_changes',{event:'*',schema:'public',table:'abis_categories'},onChange)
+    .on('postgres_changes',{event:'*',schema:'public',table:'abis_site_settings'},onChange)
     .subscribe(onStatus);
 }
 
+
+
+async function fetchAbisSiteSettings(){
+ const db=getPublicDb();
+ const {data,error}=await db.from('abis_site_settings').select('hero_type,hero_path,shipping_details').eq('id',1).maybeSingle();
+ if(error){if(!['42P01','PGRST205'].includes(error.code))console.warn('Portada no disponible:',error.message);return null;}
+ return data?{heroType:data.hero_type,heroUrl:abisSiteMediaURL(db,data.hero_path),shippingDetails:data.shipping_details}:null;
+}
