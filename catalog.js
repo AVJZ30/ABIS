@@ -4,18 +4,19 @@ function getPublicDb(){return publicDb ||= createAbisClient(false);}
 async function fetchAbisProducts() {
   const db=getPublicDb(),rows=[],step=500;
   const baseFields='id,name,category,price,sizes,numeric_sizes,colors,on_offer,offer_price,image_path,created_at';
-  let fields=baseFields+',catalog_id';
+  const mediaFields=',extra_image_paths,video_paths,tiktok_id';
+  const fieldOptions=[baseFields+',catalog_id'+mediaFields,baseFields+mediaFields,baseFields+',catalog_id',baseFields];let fieldIndex=0,fields=fieldOptions[0];
   for(let start=0;;start+=step){
     let {data,error}=await db.from(ABIS_TABLE).select(fields)
       .eq('published',true).order('created_at',{ascending:false}).order('id',{ascending:false}).range(start,start+step-1);
-    if(error&&start===0&&['42703','PGRST204'].includes(error.code)){fields=baseFields;({data,error}=await db.from(ABIS_TABLE).select(fields).eq('published',true).order('created_at',{ascending:false}).order('id',{ascending:false}).range(start,start+step-1));}
+    while(error&&start===0&&['42703','PGRST204'].includes(error.code)&&fieldIndex<fieldOptions.length-1){fields=fieldOptions[++fieldIndex];({data,error}=await db.from(ABIS_TABLE).select(fields).eq('published',true).order('created_at',{ascending:false}).order('id',{ascending:false}).range(start,start+step-1));}
     if(error)throw error;
     rows.push(...data);if(data.length<step)break;
   }
   return rows.map(p=>({
     id:p.id,name:p.name,category:p.category,catalogId:p.catalog_id,regularPrice:Number(p.price),
     price:p.on_offer&&p.offer_price!=null?Number(p.offer_price):Number(p.price),onOffer:p.on_offer&&p.offer_price!=null,
-    image:abisImageURL(db,p.image_path),sizes:[...new Set([...(p.sizes||[]).map(String),...(p.numeric_sizes||[]).map(String)])],colors:(p.colors||[]).map(String)
+    image:abisImageURL(db,p.image_path),images:[...new Set([p.image_path,...(p.extra_image_paths||[])].map(path=>abisImageURL(db,path)).filter(Boolean))],videos:(p.video_paths||[]).map(path=>abisVideoURL(db,path)).filter(Boolean),tiktokId:abisTikTokId(p.tiktok_id),sizes:[...new Set([...(p.sizes||[]).map(String),...(p.numeric_sizes||[]).map(String)])],colors:(p.colors||[]).map(String)
   }));
 }
 async function fetchAbisCollections(){
@@ -43,3 +44,4 @@ function watchAbisCatalog(onChange,onStatus){
     .on('postgres_changes',{event:'*',schema:'public',table:'abis_categories'},onChange)
     .subscribe(onStatus);
 }
+
