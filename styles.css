@@ -37,3 +37,19 @@ dialog{border:0;padding:0;background:var(--paper);color:var(--ink);max-height:94
 .shipping p{max-width:680px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.7;margin:0}
 .shipping .button{flex-shrink:0}
 @media(max-width:700px){.hero:not(.no-image) .hero-copy{min-height:clamp(480px,74svh,660px);padding:48px 6%;justify-content:flex-end}.hero-media::after{background:linear-gradient(0deg,#17100ec9,#17100e38 75%)}.shipping{align-items:flex-start;flex-direction:column;gap:20px;padding-block:38px}}
+
+
+/* Envíos: editorial de texto y video */
+.shipping{border-top:1px solid var(--line);margin-top:32px;padding-block:clamp(32px,6vw,80px)}
+.shipping-copy{min-width:0;align-self:center}
+.shipping-copy h2{font-size:clamp(42px,6vw,86px);letter-spacing:-.065em}
+.shipping-copy p{font-size:clamp(15px,1.5vw,17px);color:var(--muted);max-width:430px;margin:18px 0 28px}
+.shipping-copy .button{width:max-content;max-width:100%}
+.shipping.has-video{display:grid;grid-template-columns:minmax(0, .85fr) minmax(0,1.15fr);gap:clamp(28px,6vw,92px);align-items:center}
+.shipping-media{min-width:0;overflow:hidden;background:#e9e0d3;border-radius:3px;position:relative}
+.shipping-media[hidden],.shipping-navigation[hidden]{display:none!important}
+.shipping-media video{display:block;width:100%;height:clamp(300px,43vw,520px);object-fit:contain;background:#302a26}
+.shipping-navigation{display:flex;justify-content:space-between;gap:16px;padding:12px 16px;background:#e9e0d3}
+.shipping-navigation button{background:transparent;color:var(--ink);border:1px solid #a99b8d;padding:9px 18px;min-height:42px;transition:background .2s,color .2s}
+.shipping-navigation button:hover{background:var(--ink);color:var(--white)}
+@media(max-width:700px){.shipping.has-video{grid-template-columns:1fr;gap:25px}.shipping-media video{height:auto;aspect-ratio:4/5;max-height:490px}.shipping-copy p{margin:14px 0 22px}.shipping-copy .button{width:100%;justify-content:center}.shipping{margin-top:16px}.shipping-navigation{padding:10px}.shipping-navigation button{flex:1}}
