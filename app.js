@@ -62,7 +62,22 @@ function updateEditorialImages(){
  for(const [name,{media,img}] of categoryNodes){const products=pool.filter(p=>p.category===name),key='category:'+name,last=imageChoices.get(key),p=products.find(x=>x.id===last)||products[Math.floor(Math.random()*products.length)];if(!p){imageChoices.delete(key);media.hidden=true;img.removeAttribute('src');continue;}imageChoices.set(key,p.id);if(img.getAttribute('src')!==p.image)img.src=p.image;img.alt=p.name;media.hidden=false;}
 }
 function showPrice(el,p){el.replaceChildren();if(p.onOffer){const old=document.createElement('span');old.className='price-old';old.textContent=money(p.regularPrice);el.append(old)}const current=document.createElement('span');current.className=p.onOffer?'price-current':'';current.textContent=typeof p.price==='number'?money(p.price):'Consultar precio';el.append(current)}
-function openProduct(p){selected=p;$('detailTitle').textContent=p.name;$('detailImg').src=p.image;$('detailImg').alt=p.name;showPrice($('detailPrice'),p);
+function renderProductGallery(p){
+ const viewer=$('detailViewer'),thumbs=$('detailThumbnails');viewer.replaceChildren();thumbs.replaceChildren();
+ const media=[...(p.images?.length?p.images:[p.image]).filter(Boolean).map(url=>({kind:'image',url})),...(p.videos||[]).map(url=>({kind:'video',url})),...(p.tiktokId?[{kind:'tiktok',id:p.tiktokId}]:[])];
+ function show(index){
+  viewer.replaceChildren();const current=media[index];if(!current)return;
+  if(current.kind==='image'){const img=document.createElement('img');img.src=current.url;img.alt=p.name;img.decoding='async';viewer.append(img);}
+  else if(current.kind==='video'){const v=document.createElement('video');v.src=current.url;v.controls=true;v.playsInline=true;v.preload='metadata';viewer.append(v);}
+  else{const frame=document.createElement('iframe');frame.src='https://www.tiktok.com/player/v1/'+current.id+'?autoplay=0';frame.title='Video de TikTok de '+p.name;frame.allow='fullscreen; encrypted-media; picture-in-picture';frame.allowFullscreen=true;frame.loading='lazy';viewer.append(frame);const a=document.createElement('a');a.href='https://www.tiktok.com/player/v1/'+current.id;a.target='_blank';a.rel='noopener';a.textContent='Abrir en TikTok';a.className='video-external';viewer.append(a);}
+  thumbs.querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===index)));
+ }
+ media.forEach((m,i)=>{const b=document.createElement('button');b.type='button';b.setAttribute('aria-label',m.kind==='image'?'Ver foto '+(i+1):m.kind==='video'?'Reproducir video':'Ver video de TikTok');b.setAttribute('aria-pressed','false');
+ if(m.kind==='image'){const img=document.createElement('img');img.src=m.url;img.alt='';img.loading='lazy';b.append(img);}else{const label=document.createElement('span');label.textContent=m.kind==='video'?'Video':'TikTok';b.append(label);}b.onclick=()=>show(i);thumbs.append(b);});
+ thumbs.hidden=media.length<=1;show(0);
+}
+$('productDetail').addEventListener('close',()=>{$('detailViewer').replaceChildren();$('detailThumbnails').replaceChildren();});
+function openProduct(p){selected=p;$('detailTitle').textContent=p.name;renderProductGallery(p);showPrice($('detailPrice'),p);
  $('size').replaceChildren(...(p.sizes?.length?p.sizes:['Por confirmar']).map(v=>new Option(v,v)));$('color').replaceChildren(...(p.colors?.length?p.colors:['Por confirmar']).map(v=>new Option(v,v)));$('productDetail').showModal();
 }
 $('addForm').addEventListener('submit',e=>{e.preventDefault();if(!selected)return;const current=validProducts.find(p=>p.id===selected.id);if(!current||!current.sizes.includes($('size').value)||!current.colors.includes($('color').value)){ $('productDetail').close();return;}cart.push({id:selected.id,size:$('size').value,color:$('color').value});save();renderCart();$('productDetail').close();$('toast').textContent='Prenda añadida a tu bolsa';$('toast').classList.add('visible');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('visible'),2300)});
@@ -110,3 +125,4 @@ refreshCatalog();
 setInterval(()=>{if(!document.hidden&&Date.now()-lastRefresh>=(realtimeConnected?10000:5000))refreshCatalog()},5000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshCatalog()});
 window.addEventListener('online',refreshCatalog);
+
