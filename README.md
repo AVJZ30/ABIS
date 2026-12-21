@@ -29,3 +29,7 @@ Ejecuta también `supabase-ventas.sql` (no modifica productos). El administrador
 
 ## Categorías administrables
 Ejecuta `supabase-categorias.sql` para conservar Blusas, Jeans y categorías existentes y habilitar nuevas categorías desde el panel. Los filtros de la tienda se actualizan automáticamente. Renombrar una categoría reasigna sus productos; eliminarla exige que no tenga productos asignados. La carpeta `favicon/` se deja vacía (salvo .gitkeep para que Git la conserve); el icono actual no se modifica.
+
+
+## Multimedia y tallas
+Ejecuta `supabase-multimedia.sql` para habilitar hasta 8 fotos WebP por producto, 2 videos MP4/WebM (20 MB cada uno) y un video de TikTok por enlace completo o ID. La primera foto se usa como portada; el editor permite recorte, desplazamiento, zoom, rotación y brillo. El catálogo descarga las fotos bajo demanda y solo carga el reproductor al seleccionarlo. No se descargan videos de TikTok. Blusas usan tallas por letras, jeans por números; para otras categorías se permiten ambas.
