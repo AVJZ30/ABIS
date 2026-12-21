@@ -185,3 +185,30 @@ dialog{border:0;padding:0;background:var(--paper);color:var(--ink);max-height:94
 @keyframes delivery-appear{from{opacity:0;transform:translateY(-5px)}to{opacity:1;transform:translateY(0)}}
 @media(max-width:700px){.shipping.has-video.options-open{justify-content:flex-end}.shipping-copy .button{max-width:100%;white-space:normal}.delivery-option summary{font-size:13px;padding:9px 11px}.delivery-options{gap:8px}}
 @media(prefers-reduced-motion:reduce){.delivery-options{animation:none}.delivery-chevron{transition:none}}
+
+
+/* Identidad de cada servicio y apertura/cierre sin saltos */
+.delivery-reveal{display:grid;grid-template-rows:0fr;opacity:0;visibility:hidden;overflow:hidden;overflow-anchor:none;max-width:520px;transition:grid-template-rows .38s cubic-bezier(.22,.7,.25,1),opacity .23s ease,visibility 0s linear .38s}
+.delivery-reveal.is-open{grid-template-rows:1fr;opacity:1;visibility:visible;transition:grid-template-rows .38s cubic-bezier(.22,.7,.25,1),opacity .28s ease,visibility 0s}
+.delivery-reveal>.delivery-options{min-height:0;overflow:hidden;margin:0;padding-top:0;animation:none;transition:padding-top .38s cubic-bezier(.22,.7,.25,1)}
+.delivery-reveal.is-open>.delivery-options{padding-top:18px}
+.delivery-option.delivery-servientrega summary{background:#237b42;color:#fff}
+.delivery-option.delivery-servientrega summary:hover,.delivery-option.delivery-servientrega[open] summary{background:#196135}
+.delivery-option.delivery-indrive{border-color:#b2e768}
+.delivery-option.delivery-indrive summary{background:#b4ee55;color:#1c2511}
+.delivery-option.delivery-indrive summary:hover,.delivery-option.delivery-indrive[open] summary{background:#a3db45}
+.delivery-option.delivery-indrive .delivery-icon{background:#d8ffa2;color:#17240d}
+.delivery-option.delivery-indrive summary:focus-visible{outline-color:#203217}
+.delivery-option.delivery-ug{border-color:#cbdceb}
+.delivery-option.delivery-ug summary{background:#4c83b5;color:#fff}
+.delivery-option.delivery-ug summary:hover,.delivery-option.delivery-ug[open] summary{background:#366b9d}
+.delivery-option.delivery-ug .delivery-icon{background:#e3f1fb;color:#31638e}
+#shippingToggle{position:relative}
+#shippingToggle[aria-expanded=true]{background:var(--ink);color:var(--white);border-color:var(--ink)}
+.shipping.has-video #shippingToggle[aria-expanded=true]{background:#fff;color:#292420;border-color:#fff}
+@supports selector(details::details-content){
+ .delivery-option{interpolate-size:allow-keywords}
+ .delivery-option::details-content{block-size:0;overflow:hidden;opacity:0;transition:block-size .28s ease,opacity .2s ease,content-visibility .28s allow-discrete}
+ .delivery-option[open]::details-content{block-size:auto;opacity:1}
+}
+@media(prefers-reduced-motion:reduce){.delivery-reveal,.delivery-reveal>.delivery-options,.delivery-option::details-content{transition:none}}
