@@ -14,6 +14,7 @@
 <form id="productForm">
 <div class="form-grid">
 <div class="field full"><label for="name">Nombre del producto</label><input id="name" required maxlength="150" placeholder="Ej. Blusa blanca"></div>
+<div class="field full"><label for="description">Descripción (opcional)</label><textarea id="description" rows="4" maxlength="1200" placeholder="Ej. Blusa de algodón, corte holgado y tejido suave."></textarea><small id="descriptionWarning" hidden>Para guardar descripciones, activa <a href="https://github.com/AVJZ30/ABIS/blob/main/supabase-descripcion.sql" target="_blank" rel="noopener">supabase-descripcion.sql</a>.</small></div>
 <div class="field"><label for="category">Categoría</label><select id="category" required><option>Blusas</option><option>Jeans</option></select></div>
 <div class="field"><label for="catalogSelect">Catálogo (opcional)</label><select id="catalogSelect"><option value="">Sin catálogo</option></select></div><div class="field"><label for="price">Precio normal (USD)</label><input id="price" type="number" min="0.01" max="99999999.99" step="0.01" required placeholder="0.00"></div>
 <div class="field full" id="letterSizeField"><label>Tallas de letra</label><div class="size-options" id="letterSizes" role="group" aria-label="Tallas de letra"></div></div>
