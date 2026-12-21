@@ -6,7 +6,7 @@ function resetSiteSettings(){siteVersion++;discardDraft(siteDraft);siteStored=nu
 function renderSiteDraft(){
  const host=siteEl('sitePreview');host.replaceChildren();
  if(siteDraft){const el=document.createElement(siteDraft.type==='video'?'video':'img');el.src=siteDraft.url||abisSiteMediaURL(db,siteDraft.path);if(siteDraft.type==='video'){el.controls=true;el.muted=true;el.playsInline=true;el.preload='metadata';}else el.alt='Vista previa del fondo';host.append(el);}
- else{const p=document.createElement('p');p.textContent='Sin fondo personalizado. Se usará una foto del catálogo si hay productos.';host.append(p);}
+ else{const p=document.createElement('p');p.textContent='Sin archivo personalizado. La tienda usará los archivos de la carpeta fondos o fotos del catálogo.';host.append(p);}
  siteEl('heroEdit').hidden=siteDraft?.type!=='image';siteEl('heroRemove').hidden=!siteDraft;siteEl('siteFields').disabled=!siteReady||siteBusy;siteEl('heroFile').disabled=siteBusy;
 }
 async function loadSiteSettings(){
@@ -25,7 +25,7 @@ siteEl('heroFile').addEventListener('change',async()=>{
  if(version===siteVersion&&siteDraft?.file===file&&siteDraft.type==='image')openCrop(siteDraft);
 });
 siteEl('heroEdit').onclick=()=>{if(siteDraft?.type==='image'&&!siteBusy)openCrop(siteDraft);};
-siteEl('heroRemove').onclick=()=>{discardDraft(siteDraft);siteDraft=null;renderSiteDraft();siteStatus('Guarda los cambios para retirar el fondo.');};
+siteEl('heroRemove').onclick=()=>{discardDraft(siteDraft);siteDraft=null;renderSiteDraft();siteStatus('Guarda los cambios para retirar el archivo.');};
 siteEl('siteForm').addEventListener('submit',async e=>{
  e.preventDefault();if(!authorized||!siteReady||siteBusy||busy||mediaEl('cropDialog').open)return;
  const version=siteVersion;let uploaded=null,committed=false;siteBusy=true;renderSiteDraft();siteStatus('Guardando cambios…');siteEl('logout').disabled=true;
