@@ -36,7 +36,7 @@ Ejecuta `supabase-multimedia.sql` para habilitar hasta 8 fotos WebP por producto
 
 
 ### Portada y envíos
-Ejecuta `supabase-portada-envios.sql` después de la configuración base. En el panel, abre **Portada y envíos**, sube una fotografía (WebP automático) o un video MP4/WebM (máximo 20 MB), escribe las condiciones de envío y guarda. La portada y la información se actualizan sin recargar. El video se reproduce sin sonido, respetando la preferencia de movimiento reducido. Para recuperar la portada aleatoria del catálogo, quita el fondo personalizado.
+Ejecuta `supabase-portada-envios.sql` después de la configuración base. En el panel, abre **Portada y envíos**, sube una fotografía de portada (WebP automático) o un video de envíos MP4/WebM (máximo 20 MB), escribe las condiciones de envío y guarda. La portada y la información se actualizan sin recargar. El video se reproduce sin sonido, respetando la preferencia de movimiento reducido. Para recuperar la portada aleatoria del catálogo, quita el fondo personalizado.
 
 ### Fondos desde GitHub
-Sube fotos (JPG, JPEG, PNG, WebP, AVIF) o videos (MP4, WebM) a `fondos/` con cualquier nombre. Netlify genera la lista al desplegar, y la tienda selecciona un fondo aleatorio por visita. Si la carpeta está vacía, se conserva el fondo del administrador o la foto aleatoria de producto. Para desarrollo local ejecuta `node scripts/generar-fondos.cjs` antes de servir la web.
+Sube fotos (JPG, JPEG, PNG, WebP, AVIF) o videos (MP4, WebM) a `fondos/` con cualquier nombre. Netlify genera la lista al desplegar. Las imágenes se eligen al azar para la portada y los videos aparecen exclusivamente en Envíos, con reproducción al entrar en pantalla y navegación si hay varios. Los archivos de GitHub tienen prioridad por tipo; si faltan, se usa el archivo del administrador o una foto de producto. Para desarrollo local ejecuta `node scripts/generar-fondos.cjs` antes de servir la web.
