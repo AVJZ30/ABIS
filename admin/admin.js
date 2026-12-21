@@ -19,7 +19,7 @@ async function verifyAdmin(){
 async function enterDashboard(){
  const user=await verifyAdmin();
  authorized=true;$('sessionLoading').hidden=true;$('userEmail').textContent=user.email||'';$('loginPanel').hidden=true;$('dashboard').hidden=false;$('logout').hidden=false;
- resetForm();resetCollectionForm();resetCategoryForm();await Promise.all([loadCollections(),loadProducts(),loadCategories(),checkMediaSchema().catch(()=>{})]);refreshSizeMode();if(typeof initSales==='function')initSales();
+ resetForm();resetCollectionForm();resetCategoryForm();await Promise.all([loadCollections(),loadProducts(),loadCategories(),checkMediaSchema().catch(()=>{}),checkDescriptionSchema()]);refreshSizeMode();if(typeof initSales==='function')initSales();
 }
 $('loginForm').addEventListener('submit',async e=>{
  e.preventDefault();if(!db)return;
@@ -73,21 +73,28 @@ async function convertWebP(file){
  }finally{if(typeof image.close==='function')image.close();}
 }
 function split(value){return [...new Set(value.split(',').map(x=>x.trim()).filter(Boolean))];}
+let descriptionReady=null;
+async function checkDescriptionSchema(){
+ try{const{error}=await db.from(ABIS_TABLE).select('description').limit(1);descriptionReady=!error;}catch{descriptionReady=false;}
+ $('descriptionWarning').hidden=descriptionReady!==false;return descriptionReady;
+}
 function formData(){
- const name=$('name').value.trim(),category=$('category').value,price=Number($('price').value),{sizes,numeric_sizes}=getSizeValues(),colors=split($('colors').value);
+ const name=$('name').value.trim(),description=$('description').value.trim(),category=$('category').value,price=Number($('price').value),{sizes,numeric_sizes}=getSizeValues(),colors=split($('colors').value);
  if(!name||!categoryItems.includes(category)||!Number.isFinite(price)||price<=0)throw new Error('Completa el nombre, categoría y precio válido.');
  const on_offer=$('onOffer').checked,offer_price=on_offer?Number($('offerPrice').value):null;
  if(!sizes.length&&!numeric_sizes.length)throw new Error('Selecciona al menos una talla.');
  if(!colors.length)throw new Error('Ingresa al menos un color.');
  if(on_offer&&(!Number.isFinite(offer_price)||offer_price<=0||offer_price>=price))throw new Error('El precio de oferta debe ser mayor que cero y menor al precio normal.');
  if(sizes.length>40||numeric_sizes.length>100||colors.length>40||sizes.some(s=>s.length>20)||colors.some(c=>c.length>80))throw new Error('Hay demasiadas variantes o algún nombre es demasiado largo.');
- return {name,category,price,...(catalogsReady?{catalog_id:$('catalogSelect').value||null}:{}),sizes:[...new Set(sizes)],numeric_sizes,colors,on_offer,offer_price,published:editing?.published??true,updated_at:new Date().toISOString()};
+ if(description.length>1200)throw new Error('La descripción admite hasta 1200 caracteres.');
+ return {name,description,category,price,...(catalogsReady?{catalog_id:$('catalogSelect').value||null}:{}),sizes:[...new Set(sizes)],numeric_sizes,colors,on_offer,offer_price,published:editing?.published??true,updated_at:new Date().toISOString()};
 }
 $('productForm').addEventListener('submit',async e=>{
  e.preventDefault();if(busy||!authorized)return;if(mediaProcessing||$('cropDialog').open){message('Termina de editar las fotografías antes de guardar.','error');return;}
  setBusy(true);const uploaded=[];let committed=false;
  try{
   const values=formData(),previous=editing,id=previous?.id||crypto.randomUUID();
+  if(!descriptionReady&&!await checkDescriptionSchema()){if(values.description||previous?.description)throw Error('Ejecuta supabase-descripcion.sql en Supabase para guardar la descripción. Tu texto se conserva en el formulario.');delete values.description;}
   Object.assign(values,await uploadMediaDraft(id,uploaded));
   message('Guardando producto…');
   const result=previous?await db.from(ABIS_TABLE).update(values).eq('id',id).select('id').single():await db.from(ABIS_TABLE).insert({...values,id}).select('id').single();
@@ -100,7 +107,7 @@ $('productForm').addEventListener('submit',async e=>{
 });
 function editProduct(p){
  if(busy)return;resetForm();editing=p;$('formTitle').textContent='Editar producto';$('saveProduct').textContent='Guardar cambios';$('cancelEdit').hidden=false;
- $('name').value=p.name;$('category').value=p.category;$('catalogSelect').value=p.catalog_id||'';$('price').value=p.price;resetSizes(p);$('colors').value=(p.colors||[]).join(', ');$('onOffer').checked=p.on_offer;toggleOffer();$('offerPrice').value=p.offer_price??'';
+ $('name').value=p.name;$('description').value=p.description||'';$('category').value=p.category;$('catalogSelect').value=p.catalog_id||'';$('price').value=p.price;resetSizes(p);$('colors').value=(p.colors||[]).join(', ');$('onOffer').checked=p.on_offer;toggleOffer();$('offerPrice').value=p.offer_price??'';
  loadMediaDraft(p);location.hash='#editor';showAdminView('products','#editor');$('editor').scrollIntoView({behavior:'smooth'});
 }
 async function deleteProduct(p){
@@ -130,7 +137,7 @@ async function loadProducts(){
  items=result;drawItems();if(categoriesReady)drawCategories();if(typeof renderSaleProducts==='function')renderSaleProducts();return true;
 }
 $('adminSearch').addEventListener('input',drawItems);
-$('reload').addEventListener('click',async()=>{if(busy)return;setBusy(true);try{await Promise.all([loadCollections(),loadCategories(),checkMediaSchema().catch(()=>{})]);if(await loadProducts())message('Catálogo actualizado.','success');}catch(error){message(nice(error),'error');}finally{setBusy(false);}});
+$('reload').addEventListener('click',async()=>{if(busy)return;setBusy(true);try{await Promise.all([loadCollections(),loadCategories(),checkMediaSchema().catch(()=>{}),checkDescriptionSchema()]);if(await loadProducts())message('Catálogo actualizado.','success');}catch(error){message(nice(error),'error');}finally{setBusy(false);}});
 function resetCollectionForm(){editingCollection=null;$('collectionForm').reset();$('collectionPublished').checked=true;$('cancelCollection').hidden=true;$('saveCollection').textContent='Crear catálogo';}
 $('cancelCollection').addEventListener('click',resetCollectionForm);
 function drawCollections(){
