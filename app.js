@@ -4,6 +4,14 @@ const wa=message=>'https://wa.me/593999159801?text='+encodeURIComponent(message)
 const money=value=>new Intl.NumberFormat('es-EC',{style:'currency',currency:'USD'}).format(value);
 let validProducts=[], collections=[], initialized=false, catalogError=false, fetching=false, subscription=null, refreshPending=false, realtimeConnected=false, refreshTimer=null, previousSnapshot='', lastRefresh=0;
 let siteSettings=null;
+const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let folderBackgrounds=(Array.isArray(window.ABIS_BACKGROUND_MEDIA)?window.ABIS_BACKGROUND_MEDIA:[]).filter(item=>item&&['image','video'].includes(item.type)&&typeof item.url==='string'&&item.url.startsWith('fondos/'));
+function chooseFolderBackground(){
+ const images=folderBackgrounds.filter(item=>item.type==='image');
+ const candidates=reducedMotion&&images.length?images:folderBackgrounds;
+ return candidates[Math.floor(Math.random()*candidates.length)]||null;
+}
+let folderBackground=chooseFolderBackground();
 let collectionFilter='', visibleLimit=24;const imageChoices=new Map(),categoryNodes=new Map();
 let filter='Todo',selected=null,cart=[],toastTimer;
 try{const saved=JSON.parse(localStorage.getItem('abis-cart-v2')||'[]');if(Array.isArray(saved))cart=saved.filter(x=>x&&typeof x.id==='string'&&typeof x.size==='string'&&typeof x.color==='string');localStorage.removeItem('abis-bag')}catch{}
@@ -59,7 +67,7 @@ function rebuildCategoryNavigation(names){
 }
 function updateEditorialImages(){
  const pool=validProducts.filter(p=>p.image),prior=imageChoices.get('hero'),chosen=pool.find(p=>p.id===prior)||pool[Math.floor(Math.random()*pool.length)];
- const img=$('heroImage'),video=$('heroVideo'),url=siteSettings?.heroUrl||chosen?.image||'',isVideo=!!siteSettings?.heroUrl&&siteSettings.heroType==='video';
+ const img=$('heroImage'),video=$('heroVideo'),url=folderBackground?.url||siteSettings?.heroUrl||chosen?.image||'',isVideo=folderBackground?folderBackground.type==='video':!!siteSettings?.heroUrl&&siteSettings.heroType==='video';
  if(chosen)imageChoices.set('hero',chosen.id);else imageChoices.delete('hero');
  $('heroMedia').hidden=!url;$('hero').classList.toggle('no-image',!url);img.hidden=!url||isVideo;video.hidden=!isVideo;
  if(isVideo){img.removeAttribute('src');if(video.getAttribute('src')!==url){video.src=url;video.muted=true;video.defaultMuted=true;video.autoplay=!matchMedia('(prefers-reduced-motion: reduce)').matches;if(video.autoplay)video.play().catch(()=>{});else video.pause();}}
@@ -96,7 +104,11 @@ document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',
 for(const id of ['bag','productDetail'])$(id).addEventListener('click',e=>{const d=$(id),r=d.getBoundingClientRect();if(e.target===d&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))d.close()});
 const onScroll=()=>{$('header').classList.toggle('scrolled',scrollY>8)};window.addEventListener('scroll',onScroll,{passive:true});onScroll();
 if('IntersectionObserver' in window&&!matchMedia('(prefers-reduced-motion: reduce)').matches){const observer=new IntersectionObserver(entries=>{for(const entry of entries){if(entry.isIntersecting){entry.target.classList.add('in-view');observer.unobserve(entry.target)}}},{threshold:.08});document.documentElement.classList.add('js');document.querySelectorAll('.reveal').forEach(el=>observer.observe(el))}
-render();renderCart();
+for(const id of ['heroImage','heroVideo'])$(id).addEventListener('error',()=>{
+ if(!folderBackground||$(id).getAttribute('src')!==folderBackground.url)return;
+ folderBackgrounds=folderBackgrounds.filter(item=>item!==folderBackground);folderBackground=chooseFolderBackground();updateEditorialImages();
+});
+updateEditorialImages();render();renderCart();
 function queueRefresh(){clearTimeout(refreshTimer);refreshTimer=setTimeout(refreshCatalog,80);}
 async function refreshCatalog(){
  if(fetching){refreshPending=true;return;}fetching=true;lastRefresh=Date.now();
