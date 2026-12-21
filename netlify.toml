@@ -1,2 +1,3 @@
 [build]
+  command = "node scripts/generar-fondos.cjs"
   publish = "."
