@@ -84,7 +84,7 @@ function createProductCard(p){
 }
 function openQuickProduct(p){
  const dialog=$('productDetail'),panel=$('detailOptions'),img=$('detailImage'),thumbs=$('detailThumbnails');
- activeProductId=p.id;quickChoice={size:'',color:'',photo:0};panel.replaceChildren();thumbs.replaceChildren();$('detailTitle').textContent=p.name;showPrice($('detailPrice'),p);img.src=p.image;img.alt=p.name;
+ activeProductId=p.id;quickChoice={size:'',color:'',photo:0};panel.replaceChildren();thumbs.replaceChildren();$('detailTitle').textContent=p.name;showPrice($('detailPrice'),p);$('detailDescription').textContent=p.description||'';$('detailDescription').hidden=!p.description?.trim();img.src=p.image;img.alt=p.name;
  const photos=(p.images?.length?p.images:[p.image]).filter(Boolean);
  thumbs.hidden=photos.length<=1;
  if(photos.length>1){
