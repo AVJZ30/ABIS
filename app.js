@@ -12,7 +12,7 @@ function chooseFolderBackground(){
 }
 let folderBackground=chooseFolderBackground();
 let collectionFilter='', visibleLimit=24;const imageChoices=new Map(),categoryNodes=new Map();
-let filter='Todo',selected=null,cart=[],toastTimer;
+let filter='Todo',expandedProductId=null,quickChoice={size:'',color:'',photo:0},cart=[],toastTimer;
 try{const saved=JSON.parse(localStorage.getItem('abis-cart-v2')||'[]');if(Array.isArray(saved))cart=saved.filter(x=>x&&typeof x.id==='string'&&typeof x.size==='string'&&typeof x.color==='string');localStorage.removeItem('abis-bag')}catch{}
 function save(){try{localStorage.setItem('abis-cart-v2',JSON.stringify(cart))}catch{}}
 function toggleMenu(open){$('nav').classList.toggle('open',open);$('menuToggle').setAttribute('aria-expanded',String(open));$('menuToggle').setAttribute('aria-label',open?'Cerrar menú':'Abrir menú')}
@@ -33,13 +33,9 @@ function render(){
  $('emptyDescription').textContent=validProducts.length===0?'Estamos preparando nuestro catálogo. Síguenos para conocer las novedades.':'Prueba otra categoría o búsqueda.';
  if(!initialized){$('emptyTitle').textContent=catalogError?'No pudimos cargar el catálogo.':'Cargando catálogo…';$('emptyDescription').textContent=catalogError?'Comprueba tu conexión o vuelve a intentar.':'Un momento, estamos consultando las prendas.';}
  $('retryCatalog').hidden=!catalogError;
+ if(expandedProductId&&!filtered.slice(0,visibleLimit).some(p=>p.id===expandedProductId)){expandedProductId=null;quickChoice={size:'',color:'',photo:0};}
  filtered.slice(0,visibleLimit).forEach(p=>{
-  const card=document.createElement('article');card.className='product-card';
-  const btn=document.createElement('button');btn.type='button';btn.setAttribute('aria-label','Ver '+p.name);
-  const img=document.createElement('img');img.src=p.image;img.alt=p.name;img.loading='lazy';img.decoding='async';btn.append(img);btn.addEventListener('click',()=>openProduct(p));
-  const h=document.createElement('h3');h.textContent=p.name;const price=document.createElement('p');showPrice(price,p);
-  if(p.onOffer){const badge=document.createElement('span');badge.className='offer-tag';badge.textContent='Oferta';card.append(badge);}
-  card.append(btn,h,price);$('productGrid').append(card);
+  $('productGrid').append(createProductCard(p));
  });
  $('moreProducts').hidden=filtered.length<=visibleLimit;
 }
@@ -75,18 +71,55 @@ function updateEditorialImages(){
  for(const [name,{media,img}] of categoryNodes){const products=pool.filter(p=>p.category===name),key='category:'+name,last=imageChoices.get(key),p=products.find(x=>x.id===last)||products[Math.floor(Math.random()*products.length)];if(!p){imageChoices.delete(key);media.hidden=true;img.removeAttribute('src');continue;}imageChoices.set(key,p.id);if(img.getAttribute('src')!==p.image)img.src=p.image;img.alt=p.name;media.hidden=false;}
 }
 function showPrice(el,p){el.replaceChildren();if(p.onOffer){const old=document.createElement('span');old.className='price-old';old.textContent=money(p.regularPrice);el.append(old)}const current=document.createElement('span');current.className=p.onOffer?'price-current':'';current.textContent=typeof p.price==='number'?money(p.price):'Consultar precio';el.append(current)}
-function renderProductGallery(p){
- const viewer=$('detailViewer'),thumbs=$('detailThumbnails');viewer.replaceChildren();thumbs.replaceChildren();
- const media=(p.images?.length?p.images:[p.image]).filter(Boolean);
- function show(index){viewer.replaceChildren();if(!media[index])return;const img=document.createElement('img');img.src=media[index];img.alt=p.name;img.decoding='async';viewer.append(img);thumbs.querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===index)));}
- media.forEach((url,i)=>{const b=document.createElement('button');b.type='button';b.setAttribute('aria-label','Ver foto '+(i+1));b.setAttribute('aria-pressed','false');const img=document.createElement('img');img.src=url;img.alt='';img.loading='lazy';b.append(img);b.onclick=()=>show(i);thumbs.append(b);});
- thumbs.hidden=media.length<=1;show(0);
+function createProductCard(p){
+ const card=document.createElement('article');card.className='product-card';card.dataset.productId=p.id;
+ const media=document.createElement('div');media.className='product-media';
+ const imgButton=document.createElement('button');imgButton.className='product-photo';imgButton.type='button';imgButton.setAttribute('aria-label','Ver opciones de '+p.name);
+ const img=document.createElement('img');img.src=p.image;img.alt=p.name;img.loading='lazy';img.decoding='async';imgButton.append(img);
+ const quickButton=document.createElement('button');quickButton.type='button';quickButton.className='quick-toggle';quickButton.setAttribute('aria-label','Elegir talla de '+p.name);quickButton.textContent='+';
+ media.append(imgButton,quickButton);
+ if(p.onOffer){const badge=document.createElement('span');badge.className='offer-tag';badge.textContent='Oferta';media.append(badge);}
+ const h=document.createElement('h3');h.textContent=p.name;const price=document.createElement('p');showPrice(price,p);
+ const panel=document.createElement('div');panel.className='quick-panel';panel.id='quick-'+p.id;panel.hidden=true;
+ for(const trigger of [quickButton,imgButton]){trigger.setAttribute('aria-controls',panel.id);trigger.setAttribute('aria-expanded','false');trigger.addEventListener('click',()=>{
+  if(expandedProductId===p.id){closeQuickCard(card);return;}
+  const previous=$('productGrid').querySelector('.product-card.is-open');if(previous)closeQuickCard(previous);
+  expandedProductId=p.id;quickChoice={size:'',color:'',photo:0};openQuickCard(card,p,img);
+ });}
+ card.append(media,h,price,panel);
+ if(expandedProductId===p.id)openQuickCard(card,p,img);
+ return card;
 }
-$('productDetail').addEventListener('close',()=>{$('detailViewer').replaceChildren();$('detailThumbnails').replaceChildren();});
-function openProduct(p){selected=p;$('detailTitle').textContent=p.name;renderProductGallery(p);showPrice($('detailPrice'),p);
- $('size').replaceChildren(...(p.sizes?.length?p.sizes:['Por confirmar']).map(v=>new Option(v,v)));$('color').replaceChildren(...(p.colors?.length?p.colors:['Por confirmar']).map(v=>new Option(v,v)));$('productDetail').showModal();
+function closeQuickCard(card){
+ card.classList.remove('is-open');card.querySelector('.quick-panel').hidden=true;
+ const plus=card.querySelector('.quick-toggle');plus.textContent='+';plus.setAttribute('aria-label','Elegir talla de '+card.querySelector('h3').textContent);
+ for(const btn of card.querySelectorAll('[aria-expanded]'))btn.setAttribute('aria-expanded','false');
+ if(expandedProductId===card.dataset.productId){expandedProductId=null;quickChoice={size:'',color:'',photo:0};}
 }
-$('addForm').addEventListener('submit',e=>{e.preventDefault();if(!selected)return;const current=validProducts.find(p=>p.id===selected.id);if(!current||!current.sizes.includes($('size').value)||!current.colors.includes($('color').value)){ $('productDetail').close();return;}cart.push({id:selected.id,size:$('size').value,color:$('color').value});save();renderCart();$('productDetail').close();$('toast').textContent='Prenda añadida a tu bolsa';$('toast').classList.add('visible');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('visible'),2300)});
+function openQuickCard(card,p,img){
+ const panel=card.querySelector('.quick-panel'),plus=card.querySelector('.quick-toggle');panel.replaceChildren();card.classList.add('is-open');panel.hidden=false;plus.textContent='−';plus.setAttribute('aria-label','Cerrar opciones de '+p.name);
+ for(const btn of card.querySelectorAll('[aria-expanded]'))btn.setAttribute('aria-expanded','true');
+ const photos=(p.images?.length?p.images:[p.image]).filter(Boolean);
+ if(photos.length>1){const thumbs=document.createElement('div');thumbs.className='quick-thumbs';thumbs.setAttribute('role','group');thumbs.setAttribute('aria-label','Fotos del producto');
+  if(quickChoice.photo>=photos.length)quickChoice.photo=0;
+  img.src=photos[quickChoice.photo];
+  photos.forEach((url,i)=>{const b=document.createElement('button');b.type='button';b.setAttribute('aria-label','Ver foto '+(i+1));b.setAttribute('aria-pressed',String(i===quickChoice.photo));const thumb=document.createElement('img');thumb.src=url;thumb.alt='';thumb.loading='lazy';b.append(thumb);b.onclick=()=>{quickChoice.photo=i;img.src=url;thumbs.querySelectorAll('button').forEach((btn,j)=>btn.setAttribute('aria-pressed',String(i===j)));};thumbs.append(b);});panel.append(thumbs);
+ }
+ const form=document.createElement('form');form.className='quick-form';
+ const add=document.createElement('button');add.type='submit';add.className='quick-add';add.textContent='Añadir a bolsa';
+ function ready(){add.disabled=!quickChoice.size||!quickChoice.color;}
+ function choices(label,key,values){
+  const group=document.createElement('fieldset');group.className='quick-option';const title=document.createElement('legend');title.textContent=label;group.append(title);
+  const row=document.createElement('div');row.className='quick-options';
+  if(!values.includes(quickChoice[key]))quickChoice[key]=values.length===1?values[0]:'';
+  if(!values.length){const note=document.createElement('span');note.className='quick-unavailable';note.textContent='Por confirmar';row.append(note);}
+  values.forEach((val,i)=>{const item=document.createElement('label');item.className='quick-chip';const input=document.createElement('input');input.type='radio';input.name='quick-'+p.id+'-'+key;input.value=val;input.checked=quickChoice[key]===val;input.required=true;const span=document.createElement('span');span.textContent=val;input.onchange=()=>{quickChoice[key]=val;ready();};item.append(input,span);row.append(item);});group.append(row);form.append(group);
+ }
+ choices('Talla','size',p.sizes||[]);choices('Color','color',p.colors||[]);form.append(add);ready();
+ form.onsubmit=e=>{e.preventDefault();const current=validProducts.find(item=>item.id===p.id);if(!current||!current.sizes.includes(quickChoice.size)||!current.colors.includes(quickChoice.color)){closeQuickCard(card);return;}
+ cart.push({id:p.id,size:quickChoice.size,color:quickChoice.color});save();renderCart();closeQuickCard(card);plus.focus({preventScroll:true});$('toast').textContent='Prenda añadida a tu bolsa';$('toast').classList.add('visible');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('visible'),2300);
+ };panel.append(form);
+}
 function renderCart(){
  $('cartCount').textContent=cart.length;$('bagItems').replaceChildren();let total=0,unknown=0;
  if(!initialized){const p=document.createElement('p');p.className='bag-empty';p.textContent='Estamos consultando tu bolsa.';$('bagItems').append(p);$('bagTotal').textContent='';$('checkout').disabled=true;return;}
@@ -100,7 +133,7 @@ function renderCart(){
 $('openBag').addEventListener('click',()=>{renderCart();$('bag').showModal()});
 $('checkout').addEventListener('click',()=>{if(!cart.length||!initialized)return;const list=cart.map((x,i)=>{const p=validProducts.find(p=>p.id===x.id);return (i+1)+'. '+p.name+' — '+x.size+' / '+x.color});window.open(wa(['Hola Abi´ S DENIM, quisiera consultar este pedido:',...list,'¿Me confirman disponibilidad y precio?'].join('\n')),'_blank','noopener')});
 document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',()=>$(b.dataset.close).close()));
-for(const id of ['bag','productDetail'])$(id).addEventListener('click',e=>{const d=$(id),r=d.getBoundingClientRect();if(e.target===d&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))d.close()});
+for(const id of ['bag'])$(id).addEventListener('click',e=>{const d=$(id),r=d.getBoundingClientRect();if(e.target===d&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))d.close()});
 const onScroll=()=>{$('header').classList.toggle('scrolled',scrollY>8)};window.addEventListener('scroll',onScroll,{passive:true});onScroll();
 if('IntersectionObserver' in window&&!matchMedia('(prefers-reduced-motion: reduce)').matches){const observer=new IntersectionObserver(entries=>{for(const entry of entries){if(entry.isIntersecting){entry.target.classList.add('in-view');observer.unobserve(entry.target)}}},{threshold:.08});document.documentElement.classList.add('js');document.querySelectorAll('.reveal').forEach(el=>observer.observe(el))}
 $('heroImage').addEventListener('error',()=>{
