@@ -50,9 +50,10 @@ dialog{border:0;padding:0;background:var(--paper);color:var(--ink);max-height:94
 .shipping.has-video h2{color:#fff;text-shadow:0 2px 15px #0006}
 .shipping.has-video .button{background:#fff;color:#292420;border-color:#fff}
 .shipping-media{position:absolute;inset:0;z-index:0;overflow:hidden}
-.shipping-media[hidden],.shipping-pause[hidden]{display:none!important}
+.shipping-media[hidden]{display:none!important}
 .shipping-media video{display:block;width:100%;height:100%;object-fit:cover;object-position:center}
 .shipping-media::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#17100ed9,#17100e80 62%,#17100e26);pointer-events:none}
-.shipping-pause{position:absolute;right:18px;bottom:18px;z-index:3;display:grid;place-items:center;width:42px;height:42px;min-width:42px;background:#17100e66;color:white;border:1px solid #ffffff80;border-radius:50%;backdrop-filter:blur(5px)}
-.shipping-pause svg{width:17px;height:17px;stroke-width:2}
 @media(max-width:700px){.shipping{margin-top:16px}.shipping.has-video{min-height:420px;padding:42px 7% 70px;justify-content:flex-end;flex-direction:column;align-items:flex-start}.shipping-media::after{background:linear-gradient(0deg,#17100ed9,#17100e80 65%,#17100e33)}.shipping-copy p{margin:14px 0 22px}.shipping-copy .button{max-width:100%}}
+
+/* El video es únicamente decorativo. */
+.shipping-media,.shipping-media video{pointer-events:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
