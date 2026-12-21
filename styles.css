@@ -160,3 +160,28 @@ dialog{border:0;padding:0;background:var(--paper);color:var(--ink);max-height:94
  .quote-heading{gap:12px}
 }
 @media(prefers-reduced-motion:reduce){.shipping-quote{animation:none}}
+
+
+/* Opciones de entrega dentro del mismo bloque, sin desplazamiento automático */
+.shipping-copy{width:min(100%,590px)}
+.shipping.options-open{justify-content:flex-start}
+.delivery-options{display:grid;gap:9px;margin-top:18px;max-width:520px;animation:delivery-appear .22s ease-out}
+.delivery-options[hidden]{display:none!important}
+.delivery-option{border:1px solid #d7e2d7;border-radius:5px;overflow:hidden;background:#fffdf9;color:var(--ink)}
+.delivery-option summary{display:flex;align-items:center;gap:12px;min-height:53px;padding:10px 13px;list-style:none;background:#267047;color:#fff;cursor:pointer;font-size:14px;font-weight:600;transition:background .18s}
+.delivery-option summary::-webkit-details-marker{display:none}
+.delivery-option summary:hover,.delivery-option[open] summary{background:#195e38}
+.delivery-option summary:focus-visible{outline:2px solid white;outline-offset:-4px}
+.delivery-icon{width:33px;height:33px;flex:0 0 33px;display:grid;place-items:center;border-radius:5px;background:#edf6ed;color:#195e38}
+.delivery-icon svg{width:21px;height:21px;stroke-width:1.7}
+.delivery-icon.indrive-brand{background:#b4ee55;color:#151515;font-weight:700;font-size:18px}
+.delivery-icon img{width:24px;height:24px;object-fit:contain}
+.delivery-icon img[hidden]{display:none}
+.delivery-chevron{width:9px;height:9px;flex:0 0 9px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);margin-left:auto;margin-right:3px;transition:transform .18s}
+.delivery-option[open] .delivery-chevron{transform:rotate(225deg)}
+.delivery-description{padding:14px 15px 15px;font-size:14px;line-height:1.55;color:var(--ink)}
+.delivery-description strong{font-size:13px}
+.shipping-copy .delivery-description p,.shipping.has-video .shipping-copy .delivery-description p{margin:5px 0 0;color:#554d45;text-shadow:none;font-size:13px;max-width:none;white-space:normal}
+@keyframes delivery-appear{from{opacity:0;transform:translateY(-5px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:700px){.shipping.has-video.options-open{justify-content:flex-end}.shipping-copy .button{max-width:100%;white-space:normal}.delivery-option summary{font-size:13px;padding:9px 11px}.delivery-options{gap:8px}}
+@media(prefers-reduced-motion:reduce){.delivery-options{animation:none}.delivery-chevron{transition:none}}
