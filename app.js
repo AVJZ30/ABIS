@@ -66,7 +66,7 @@ function updateEditorialImages(){
  $('heroMedia').hidden=!url;$('hero').classList.toggle('no-image',!url);img.hidden=!url;
  if(url&&img.getAttribute('src')!==url)img.src=url;else if(!url)img.removeAttribute('src');
  updateShippingVideos();
- $('shippingText').textContent=siteSettings?.shippingDetails||ABIS_SHIPPING_DEFAULT;
+ $('shippingText').textContent='En Guayaquil contamos con motorizado; el precio depende de tu ubicación. En otras ciudades y provincias enviamos por Servientrega.';
  for(const [name,{media,img}] of categoryNodes){const products=pool.filter(p=>p.category===name),key='category:'+name,last=imageChoices.get(key),p=products.find(x=>x.id===last)||products[Math.floor(Math.random()*products.length)];if(!p){imageChoices.delete(key);media.hidden=true;img.removeAttribute('src');continue;}imageChoices.set(key,p.id);if(img.getAttribute('src')!==p.image)img.src=p.image;img.alt=p.name;media.hidden=false;}
 }
 function showPrice(el,p){el.replaceChildren();if(p.onOffer){const old=document.createElement('span');old.className='price-old';old.textContent=money(p.regularPrice);el.append(old)}const current=document.createElement('span');current.className=p.onOffer?'price-current':'';current.textContent=typeof p.price==='number'?money(p.price):'Consultar precio';el.append(current)}
@@ -127,7 +127,8 @@ $('checkout').addEventListener('click',()=>{
   const subtotal=line.p.price*line.qty;total+=subtotal;units+=line.qty;
   list.push((i+1)+'. *'+line.p.name+'*\nTalla: '+line.size+'\nColor: '+line.color+'\nCantidad: '+line.qty+'\nPrecio unitario: *'+money(line.p.price)+'*\nSubtotal: *'+money(subtotal)+'*');
  }
- const message=['¡Hola, Abi´ S DENIM!','Me gustaría realizar el siguiente pedido:','',list.join('\n\n'),'','*RESUMEN DEL PEDIDO*','Prendas: '+units,'Subtotal de productos: *'+money(total)+'*','Envío: por confirmar.','','¿Me confirman disponibilidad, costo de envío y medios de pago? ¡Gracias!'].join('\n');
+ const delivery=shippingQuote?['Provincia: '+shippingQuote.province,'Ciudad: '+shippingQuote.city,'Servicio: '+shippingQuote.method,...(shippingQuote.sector?['Sector / referencia: '+shippingQuote.sector]:[]),'Envío: '+(shippingQuote.amount===null?'por confirmar.':money(shippingQuote.amount)),...(shippingQuote.amount===null?[]:['Total con envío: *'+money(total+shippingQuote.amount)+'*'])]:['Envío: por confirmar.'];
+ const message=['¡Hola, Abi´ S DENIM!','Me gustaría realizar el siguiente pedido:','',list.join('\n\n'),'','*RESUMEN DEL PEDIDO*','Prendas: '+units,'Subtotal de productos: *'+money(total)+'*',...delivery,'','¿Me confirman disponibilidad, costo de envío y medios de pago? ¡Gracias!'].join('\n');
  window.open(wa(message),'_blank','noopener');
 });
 document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',()=>$(b.dataset.close).close()));
@@ -138,6 +139,51 @@ $('heroImage').addEventListener('error',()=>{
  if(!folderBackground||$('heroImage').getAttribute('src')!==folderBackground.url)return;
  folderBackgrounds=folderBackgrounds.filter(item=>item!==folderBackground);folderBackground=chooseFolderBackground();updateEditorialImages();
 });
+
+const provinces=['Azuay','Bolívar','Cañar','Carchi','Chimborazo','Cotopaxi','El Oro','Esmeraldas','Galápagos','Guayas','Imbabura','Loja','Los Ríos','Manabí','Morona Santiago','Napo','Orellana','Pastaza','Pichincha','Santa Elena','Santo Domingo de los Tsáchilas','Sucumbíos','Tungurahua','Zamora Chinchipe'];
+const shippingProvince=$('shippingProvince'),guayasCity=$('guayasCity'),shippingCity=$('shippingCity'),shippingSector=$('shippingSector');
+shippingProvince.append(...provinces.map(p=>new Option(p,p)));
+const shippingRates=window.ABIS_SHIPPING_RATES||{};
+let shippingQuote=null;
+function rateFrom(table,key){
+ const value=table&&Object.prototype.hasOwnProperty.call(table,key)?table[key]:null;
+ return typeof value==='number'&&Number.isFinite(value)&&value>=0?value:null;
+}
+function updateShippingQuote(){
+ const province=shippingProvince.value,guayas=province==='Guayas',option=guayasCity.value,local=guayas&&option==='Guayaquil';
+ $('guayasCityField').hidden=!guayas;guayasCity.required=guayas;guayasCity.disabled=!guayas;
+ const askCity=!!province&&(!guayas||option==='otra');
+ $('shippingCityField').hidden=!askCity;shippingCity.disabled=!askCity;shippingCity.required=askCity;
+ $('shippingSectorField').hidden=!local;shippingSector.disabled=!local;shippingSector.required=local;
+ const city=local?'Guayaquil':askCity?shippingCity.value.trim():'',sector=local?shippingSector.value.trim():'';
+ shippingQuote=null;$('shippingEstimate').hidden=!city;
+ if(!city){$('shippingAsk').disabled=true;return;}
+ const amount=local?rateFrom(shippingRates.guayaquilBySector,sector):rateFrom(shippingRates.byCity,province+'|'+city)??rateFrom(shippingRates.byProvince,province);
+ const method=local?'Motorizado en Guayaquil':'Envío por Servientrega';
+ $('quoteMethod').textContent=method;$('quotePrice').textContent=amount===null?'Precio por confirmar':money(amount);
+ $('quoteDescription').textContent=local?(amount===null?'Confirmamos la tarifa según tu sector y dirección.':'Tarifa de entrega de la tienda para este sector.'):(amount===null?'El costo se confirma según la ciudad de destino, peso y servicio solicitado.':'Tarifa de envío establecida por la tienda.');
+ if(!local||sector)shippingQuote={province,city,sector,method,amount};
+ $('shippingAsk').disabled=!shippingQuote;
+}
+shippingProvince.addEventListener('change',()=>{guayasCity.value='';shippingCity.value='';shippingSector.value='';updateShippingQuote();});
+guayasCity.addEventListener('change',()=>{shippingCity.value='';shippingSector.value='';updateShippingQuote();});
+shippingCity.addEventListener('input',updateShippingQuote);shippingSector.addEventListener('input',updateShippingQuote);
+function showShippingQuote(open){
+ $('shippingQuote').hidden=!open;$('shippingToggle').setAttribute('aria-expanded',String(open));
+ $('shippingToggle').textContent=open?'Cerrar consulta':'Consultar envío';
+ if(open){updateShippingQuote();requestAnimationFrame(()=>$('shippingQuote').scrollIntoView({behavior:reducedMotion?'auto':'smooth',block:'start'}));}
+ else $('shippingToggle').focus({preventScroll:true});
+}
+$('shippingToggle').onclick=()=>showShippingQuote($('shippingQuote').hidden);
+$('shippingClose').onclick=()=>{showShippingQuote(false);$('envios').scrollIntoView({behavior:reducedMotion?'auto':'smooth'});};
+$('shippingForm').addEventListener('submit',e=>{
+ e.preventDefault();updateShippingQuote();if(!shippingQuote)return;
+ const q=shippingQuote;const lines=['¡Hola, Abi´ S DENIM!','Quisiera consultar el envío de mi pedido.','','*Datos de entrega*','Provincia: '+q.province,'Ciudad: '+q.city,'Servicio: '+q.method];
+ if(q.sector)lines.push('Sector / referencia: '+q.sector);
+ lines.push('Costo: '+(q.amount===null?'Por confirmar':money(q.amount)),'','¿Me confirman la tarifa y disponibilidad? Gracias.');
+ location.href=wa(lines.join('\n'));
+});
+updateShippingQuote();
 const shippingVideo=$('shippingVideo');
 let shippingVideos=[],shippingCurrent='',shippingVisible=false;
 const shippingFailed=new Set();
