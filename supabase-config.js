@@ -27,3 +27,11 @@ function abisTikTokId(value){
  const match=url.pathname.match(/^\/@[^/]+\/video\/(\d{15,25})\/?$/)||url.pathname.match(/^\/player\/v1\/(\d{15,25})\/?$/);
  return match?.[1]||null;}catch{return null;}
 }
+
+
+const ABIS_SITE_BUCKET='abis-site-media';
+const ABIS_SHIPPING_DEFAULT='Consulta la cobertura, los costos y los tiempos de envío por WhatsApp.';
+function abisSiteMediaURL(client,path){
+ if(typeof path!=='string'||!/^hero\/[0-9a-f-]{36}\.(webp|mp4|webm)$/.test(path))return '';
+ return client.storage.from(ABIS_SITE_BUCKET).getPublicUrl(path).data.publicUrl;
+}
