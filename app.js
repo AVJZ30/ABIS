@@ -12,7 +12,7 @@ function chooseFolderBackground(){
 }
 let folderBackground=chooseFolderBackground();
 let collectionFilter='', visibleLimit=24;const imageChoices=new Map(),categoryNodes=new Map();
-let filter='Todo',expandedProductId=null,quickChoice={size:'',color:'',photo:0},cart=[],toastTimer;
+let filter='Todo',activeProductId=null,quickChoice={size:'',color:'',photo:0},cart=[],toastTimer;
 try{const saved=JSON.parse(localStorage.getItem('abis-cart-v2')||'[]');if(Array.isArray(saved))cart=saved.filter(x=>x&&typeof x.id==='string'&&typeof x.size==='string'&&typeof x.color==='string');localStorage.removeItem('abis-bag')}catch{}
 function save(){try{localStorage.setItem('abis-cart-v2',JSON.stringify(cart))}catch{}}
 function toggleMenu(open){$('nav').classList.toggle('open',open);$('menuToggle').setAttribute('aria-expanded',String(open));$('menuToggle').setAttribute('aria-label',open?'Cerrar menú':'Abrir menú')}
@@ -33,7 +33,6 @@ function render(){
  $('emptyDescription').textContent=validProducts.length===0?'Estamos preparando nuestro catálogo. Síguenos para conocer las novedades.':'Prueba otra categoría o búsqueda.';
  if(!initialized){$('emptyTitle').textContent=catalogError?'No pudimos cargar el catálogo.':'Cargando catálogo…';$('emptyDescription').textContent=catalogError?'Comprueba tu conexión o vuelve a intentar.':'Un momento, estamos consultando las prendas.';}
  $('retryCatalog').hidden=!catalogError;
- if(expandedProductId&&!filtered.slice(0,visibleLimit).some(p=>p.id===expandedProductId)){expandedProductId=null;quickChoice={size:'',color:'',photo:0};}
  filtered.slice(0,visibleLimit).forEach(p=>{
   $('productGrid').append(createProductCard(p));
  });
@@ -80,30 +79,18 @@ function createProductCard(p){
  media.append(imgButton,quickButton);
  if(p.onOffer){const badge=document.createElement('span');badge.className='offer-tag';badge.textContent='Oferta';media.append(badge);}
  const h=document.createElement('h3');h.textContent=p.name;const price=document.createElement('p');showPrice(price,p);
- const panel=document.createElement('div');panel.className='quick-panel';panel.id='quick-'+p.id;panel.hidden=true;
- for(const trigger of [quickButton,imgButton]){trigger.setAttribute('aria-controls',panel.id);trigger.setAttribute('aria-expanded','false');trigger.addEventListener('click',()=>{
-  if(expandedProductId===p.id){closeQuickCard(card);return;}
-  const previous=$('productGrid').querySelector('.product-card.is-open');if(previous)closeQuickCard(previous);
-  expandedProductId=p.id;quickChoice={size:'',color:'',photo:0};openQuickCard(card,p,img);
- });}
- card.append(media,h,price,panel);
- if(expandedProductId===p.id)openQuickCard(card,p,img);
- return card;
+ for(const trigger of [quickButton,imgButton]){trigger.setAttribute('aria-haspopup','dialog');trigger.addEventListener('click',()=>openQuickProduct(p));}
+ card.append(media,h,price);return card;
 }
-function closeQuickCard(card){
- card.classList.remove('is-open');card.querySelector('.quick-panel').hidden=true;
- const plus=card.querySelector('.quick-toggle');plus.textContent='+';plus.setAttribute('aria-label','Elegir talla de '+card.querySelector('h3').textContent);
- for(const btn of card.querySelectorAll('[aria-expanded]'))btn.setAttribute('aria-expanded','false');
- if(expandedProductId===card.dataset.productId){expandedProductId=null;quickChoice={size:'',color:'',photo:0};}
-}
-function openQuickCard(card,p,img){
- const panel=card.querySelector('.quick-panel'),plus=card.querySelector('.quick-toggle');panel.replaceChildren();card.classList.add('is-open');panel.hidden=false;plus.textContent='−';plus.setAttribute('aria-label','Cerrar opciones de '+p.name);
- for(const btn of card.querySelectorAll('[aria-expanded]'))btn.setAttribute('aria-expanded','true');
+function openQuickProduct(p){
+ const dialog=$('productDetail'),panel=$('detailOptions'),img=$('detailImage'),thumbs=$('detailThumbnails');
+ activeProductId=p.id;quickChoice={size:'',color:'',photo:0};panel.replaceChildren();thumbs.replaceChildren();$('detailTitle').textContent=p.name;showPrice($('detailPrice'),p);img.src=p.image;img.alt=p.name;
  const photos=(p.images?.length?p.images:[p.image]).filter(Boolean);
- if(photos.length>1){const thumbs=document.createElement('div');thumbs.className='quick-thumbs';thumbs.setAttribute('role','group');thumbs.setAttribute('aria-label','Fotos del producto');
+ thumbs.hidden=photos.length<=1;
+ if(photos.length>1){
   if(quickChoice.photo>=photos.length)quickChoice.photo=0;
   img.src=photos[quickChoice.photo];
-  photos.forEach((url,i)=>{const b=document.createElement('button');b.type='button';b.setAttribute('aria-label','Ver foto '+(i+1));b.setAttribute('aria-pressed',String(i===quickChoice.photo));const thumb=document.createElement('img');thumb.src=url;thumb.alt='';thumb.loading='lazy';b.append(thumb);b.onclick=()=>{quickChoice.photo=i;img.src=url;thumbs.querySelectorAll('button').forEach((btn,j)=>btn.setAttribute('aria-pressed',String(i===j)));};thumbs.append(b);});panel.append(thumbs);
+  photos.forEach((url,i)=>{const b=document.createElement('button');b.type='button';b.setAttribute('aria-label','Ver foto '+(i+1));b.setAttribute('aria-pressed',String(i===quickChoice.photo));const thumb=document.createElement('img');thumb.src=url;thumb.alt='';thumb.loading='lazy';b.append(thumb);b.onclick=()=>{quickChoice.photo=i;img.src=url;thumbs.querySelectorAll('button').forEach((btn,j)=>btn.setAttribute('aria-pressed',String(i===j)));};thumbs.append(b);});
  }
  const form=document.createElement('form');form.className='quick-form';
  const add=document.createElement('button');add.type='submit';add.className='quick-add';add.textContent='Añadir a bolsa';
@@ -116,24 +103,35 @@ function openQuickCard(card,p,img){
   values.forEach((val,i)=>{const item=document.createElement('label');item.className='quick-chip';const input=document.createElement('input');input.type='radio';input.name='quick-'+p.id+'-'+key;input.value=val;input.checked=quickChoice[key]===val;input.required=true;const span=document.createElement('span');span.textContent=val;input.onchange=()=>{quickChoice[key]=val;ready();};item.append(input,span);row.append(item);});group.append(row);form.append(group);
  }
  choices('Talla','size',p.sizes||[]);choices('Color','color',p.colors||[]);form.append(add);ready();
- form.onsubmit=e=>{e.preventDefault();const current=validProducts.find(item=>item.id===p.id);if(!current||!current.sizes.includes(quickChoice.size)||!current.colors.includes(quickChoice.color)){closeQuickCard(card);return;}
- cart.push({id:p.id,size:quickChoice.size,color:quickChoice.color});save();renderCart();closeQuickCard(card);plus.focus({preventScroll:true});$('toast').textContent='Prenda añadida a tu bolsa';$('toast').classList.add('visible');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('visible'),2300);
- };panel.append(form);
+ form.onsubmit=e=>{e.preventDefault();const current=validProducts.find(item=>item.id===p.id);if(!current||!current.sizes.includes(quickChoice.size)||!current.colors.includes(quickChoice.color)){dialog.close();$('toast').textContent='La disponibilidad cambió. Selecciona la prenda nuevamente.';$('toast').classList.add('visible');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('visible'),2800);return;}
+ cart.push({id:p.id,size:quickChoice.size,color:quickChoice.color});save();renderCart();dialog.close();$('toast').textContent='Prenda añadida a tu bolsa';$('toast').classList.add('visible');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('visible'),2300);
+ };panel.append(form);if(!dialog.open)dialog.showModal();dialog.scrollTop=0;
 }
+$('productDetail').addEventListener('close',()=>{activeProductId=null;$('detailImage').removeAttribute('src');$('detailThumbnails').replaceChildren();$('detailOptions').replaceChildren();});
 function renderCart(){
- $('cartCount').textContent=cart.length;$('bagItems').replaceChildren();let total=0,unknown=0;
+ $('cartCount').textContent=cart.length;$('mobileCartCount').textContent=cart.length;$('bagItems').replaceChildren();let total=0,unknown=0;
  if(!initialized){const p=document.createElement('p');p.className='bag-empty';p.textContent='Estamos consultando tu bolsa.';$('bagItems').append(p);$('bagTotal').textContent='';$('checkout').disabled=true;return;}
  if(!cart.length){const p=document.createElement('p');p.className='bag-empty';p.textContent='Tu bolsa está vacía.';$('bagItems').append(p)}
  cart.forEach((x,i)=>{const p=validProducts.find(p=>p.id===x.id);if(typeof p.price==='number')total+=p.price;else unknown++;
  const line=document.createElement('div');line.className='bag-item';const img=document.createElement('img');img.src=p.image;img.alt=p.name;
- const info=document.createElement('div');const title=document.createElement('h3');title.textContent=p.name;const text=document.createElement('p');text.textContent=x.size+' · '+x.color;info.append(title,text);
+ const info=document.createElement('div');const title=document.createElement('h3');title.textContent=p.name;const text=document.createElement('p');text.textContent='Talla '+x.size+' · '+x.color;const unit=document.createElement('p');unit.className='bag-unit';unit.textContent=money(p.price); info.append(title,text,unit);
  const remove=document.createElement('button');remove.type='button';remove.textContent='×';remove.setAttribute('aria-label','Quitar '+p.name);remove.addEventListener('click',()=>{cart.splice(i,1);save();renderCart()});line.append(img,info,remove);$('bagItems').append(line)});
  $('bagTotal').textContent=cart.length?'Subtotal: '+(unknown?'Por confirmar'+(total?' ('+money(total)+' conocidos)':''):money(total)):'0 prendas';$('checkout').disabled=!cart.length;
 }
-$('openBag').addEventListener('click',()=>{renderCart();$('bag').showModal()});
-$('checkout').addEventListener('click',()=>{if(!cart.length||!initialized)return;const list=cart.map((x,i)=>{const p=validProducts.find(p=>p.id===x.id);return (i+1)+'. '+p.name+' — '+x.size+' / '+x.color});window.open(wa(['Hola Abi´ S DENIM, quisiera consultar este pedido:',...list,'¿Me confirman disponibilidad y precio?'].join('\n')),'_blank','noopener')});
+for(const id of ['openBag','openMobileBag'])$(id).addEventListener('click',()=>{renderCart();$('bag').showModal()});
+$('checkout').addEventListener('click',()=>{
+ if(!cart.length||!initialized)return;
+ const grouped=new Map();for(const x of cart){const p=validProducts.find(item=>item.id===x.id);if(!p)continue;const key=JSON.stringify([x.id,x.size,x.color]);const line=grouped.get(key)||{p,size:x.size,color:x.color,qty:0};line.qty++;grouped.set(key,line);}
+ if(!grouped.size)return;
+ let total=0,units=0;const list=[];for(const [i,line] of [...grouped.values()].entries()){
+  const subtotal=line.p.price*line.qty;total+=subtotal;units+=line.qty;
+  list.push((i+1)+'. *'+line.p.name+'*\nTalla: '+line.size+'\nColor: '+line.color+'\nCantidad: '+line.qty+'\nPrecio unitario: *'+money(line.p.price)+'*\nSubtotal: *'+money(subtotal)+'*');
+ }
+ const message=['¡Hola, Abi´ S DENIM!','Me gustaría realizar el siguiente pedido:','',list.join('\n\n'),'','*RESUMEN DEL PEDIDO*','Prendas: '+units,'Subtotal de productos: *'+money(total)+'*','Envío: por confirmar.','','¿Me confirman disponibilidad, costo de envío y medios de pago? ¡Gracias!'].join('\n');
+ window.open(wa(message),'_blank','noopener');
+});
 document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',()=>$(b.dataset.close).close()));
-for(const id of ['bag'])$(id).addEventListener('click',e=>{const d=$(id),r=d.getBoundingClientRect();if(e.target===d&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))d.close()});
+for(const id of ['bag','productDetail'])$(id).addEventListener('click',e=>{const d=$(id),r=d.getBoundingClientRect();if(e.target===d&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))d.close()});
 const onScroll=()=>{$('header').classList.toggle('scrolled',scrollY>8)};window.addEventListener('scroll',onScroll,{passive:true});onScroll();
 if('IntersectionObserver' in window&&!matchMedia('(prefers-reduced-motion: reduce)').matches){const observer=new IntersectionObserver(entries=>{for(const entry of entries){if(entry.isIntersecting){entry.target.classList.add('in-view');observer.unobserve(entry.target)}}},{threshold:.08});document.documentElement.classList.add('js');document.querySelectorAll('.reveal').forEach(el=>observer.observe(el))}
 $('heroImage').addEventListener('error',()=>{
