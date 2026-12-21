@@ -212,3 +212,5 @@ dialog{border:0;padding:0;background:var(--paper);color:var(--ink);max-height:94
  .delivery-option[open]::details-content{block-size:auto;opacity:1}
 }
 @media(prefers-reduced-motion:reduce){.delivery-reveal,.delivery-reveal>.delivery-options,.delivery-option::details-content{transition:none}}
+
+.purchase-detail .product-description{font-size:14px;line-height:1.6;color:var(--muted);white-space:pre-wrap;overflow-wrap:anywhere;margin:0 0 20px}.product-description[hidden]{display:none!important}
