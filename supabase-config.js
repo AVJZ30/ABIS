@@ -14,3 +14,16 @@ function abisImageURL(client, path) {
   if (typeof path !== 'string' || !/^products\/[0-9a-f-]+\/[0-9a-f-]+\.webp$/.test(path)) return '';
   return client.storage.from(ABIS_BUCKET).getPublicUrl(path).data.publicUrl;
 }
+
+const ABIS_VIDEO_BUCKET='abis-product-videos';
+function abisVideoURL(client,path){
+ if(typeof path!=='string'||!/^videos\/[0-9a-f-]+\/[0-9a-f-]+\.(mp4|webm)$/.test(path))return '';
+ return client.storage.from(ABIS_VIDEO_BUCKET).getPublicUrl(path).data.publicUrl;
+}
+function abisTikTokId(value){
+ const text=String(value||'').trim();if(!text)return null;
+ if(/^\d{15,25}$/.test(text))return text;
+ try{const url=new URL(text);if(url.protocol!=='https:'||!['www.tiktok.com','tiktok.com','m.tiktok.com'].includes(url.hostname))return null;
+ const match=url.pathname.match(/^\/@[^/]+\/video\/(\d{15,25})\/?$/)||url.pathname.match(/^\/player\/v1\/(\d{15,25})\/?$/);
+ return match?.[1]||null;}catch{return null;}
+}
