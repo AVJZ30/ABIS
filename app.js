@@ -116,9 +116,9 @@ function renderCart(){
  const line=document.createElement('div');line.className='bag-item';const img=document.createElement('img');img.src=p.image;img.alt=p.name;
  const info=document.createElement('div');const title=document.createElement('h3');title.textContent=p.name;const text=document.createElement('p');text.textContent='Talla '+x.size+' · '+x.color;const unit=document.createElement('p');unit.className='bag-unit';unit.textContent=money(p.price); info.append(title,text,unit);
  const remove=document.createElement('button');remove.type='button';remove.textContent='×';remove.setAttribute('aria-label','Quitar '+p.name);remove.addEventListener('click',()=>{cart.splice(i,1);save();renderCart()});line.append(img,info,remove);$('bagItems').append(line)});
- $('bagTotal').textContent=cart.length?'Subtotal: '+(unknown?'Por confirmar'+(total?' ('+money(total)+' conocidos)':''):money(total)):'0 prendas';$('checkout').disabled=!cart.length;$('buyOnline').disabled=!cart.length;window.abisCheckoutCartChanged?.();
+ $('bagTotal').textContent=cart.length?'Subtotal: '+(unknown?'Por confirmar'+(total?' ('+money(total)+' conocidos)':''):money(total)):'0 prendas';$('checkout').disabled=!cart.length;$('buyOnline').disabled=!cart.length;window.abisCheckoutCartChanged?.();if($('bag').open)window.abisPrepareBagShare?.();
 }
-for(const id of ['openBag','openMobileBag'])$(id).addEventListener('click',()=>{renderCart();$('bag').showModal()});
+for(const id of ['openBag','openMobileBag'])$(id).addEventListener('click',()=>{renderCart();$('bag').showModal();window.abisPrepareBagShare?.()});
 $('checkout').addEventListener('click',()=>{
  if(!cart.length||!initialized)return;
  const grouped=new Map();for(const x of cart){const p=validProducts.find(item=>item.id===x.id);if(!p)continue;const key=JSON.stringify([x.id,x.size,x.color]);const line=grouped.get(key)||{p,size:x.size,color:x.color,qty:0};line.qty++;grouped.set(key,line);}
@@ -129,7 +129,7 @@ $('checkout').addEventListener('click',()=>{
  }
  const delivery=['Envío: por confirmar.'];
  const message=['¡Hola, Abi´ S DENIM!','Me gustaría realizar el siguiente pedido:','',list.join('\n\n'),'','*RESUMEN DEL PEDIDO*','Prendas: '+units,'Subtotal de productos: *'+money(total)+'*',...delivery,'','¿Me confirman disponibilidad, costo de envío y medios de pago? ¡Gracias!'].join('\n');
- window.open(wa(message),'_blank','noopener');
+ if(!window.abisShareBag?.(message))window.open(wa(message),'_blank','noopener');
 });
 document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',()=>$(b.dataset.close).close()));
 for(const id of ['bag','productDetail'])$(id).addEventListener('click',e=>{const d=$(id),r=d.getBoundingClientRect();if(e.target===d&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))d.close()});
