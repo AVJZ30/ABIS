@@ -29,7 +29,7 @@ returns uuid
 language plpgsql
 security invoker
 set search_path = ''
-as $$
+as $ventas$
 declare
  actor uuid := auth.uid();
  line record;
@@ -79,7 +79,7 @@ begin
  if existing_id is null then raise exception 'No se pudo registrar la venta'; end if;
  return existing_id;
 end;
-$;
+$ventas$;
 revoke all on function public.abis_register_sale(uuid,jsonb) from public, anon, authenticated;
 grant execute on function public.abis_register_sale(uuid,jsonb) to authenticated;
 commit;
