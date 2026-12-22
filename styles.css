@@ -269,3 +269,11 @@ dialog{border:0;padding:0;background:var(--paper);color:var(--ink);max-height:94
 .order-share-actions{display:grid;gap:9px}
 .order-share .order-note{margin:0}
 .order-share .order-status:empty{display:none}
+
+/* Horarios para entregas presenciales */
+.order-ug-schedule{margin-top:12px;padding:13px;border:1px solid #cbdceb;background:#f4f8fb;border-radius:5px;animation:delivery-appear .22s ease-out}
+.order-ug-schedule h3{margin:0 0 6px;color:#315e83}
+.order-ug-schedule .order-fields{margin-top:10px}
+.order-ug-schedule select{width:100%;min-height:45px;min-width:0;border:1px solid #cbdceb;border-radius:4px;background:var(--white);color:var(--ink);padding:9px 10px;font:inherit;font-size:16px}
+.order-ug-schedule select:disabled{opacity:.6}
+@media(prefers-reduced-motion:reduce){.order-ug-schedule{animation:none}}
