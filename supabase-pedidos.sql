@@ -72,7 +72,7 @@ begin
  new.total:=new.subtotal+new.shipping;
  new.created_at:=now();new.status:='pending';new.reviewed_at:=null;new.reviewed_by:=null;
  return new;
-end; $;
+end; $$;
 revoke all on function public.abis_order_prepare() from public,anon,authenticated;
 drop trigger if exists abis_order_prepare_insert on public.abis_orders;
 create trigger abis_order_prepare_insert before insert on public.abis_orders for each row execute function public.abis_order_prepare();
@@ -83,7 +83,7 @@ begin
  if old.status<>'pending' or new.status not in ('confirmed','rejected') or auth.uid() is null then raise exception 'El pedido ya fue revisado o la sesión no es válida'; end if;
  new.reviewed_at:=now();new.reviewed_by:=auth.uid();
  return new;
-end; $;
+end; $$;
 revoke all on function public.abis_order_review() from public,anon,authenticated;
 drop trigger if exists abis_order_review_update on public.abis_orders;
 create trigger abis_order_review_update before update on public.abis_orders for each row execute function public.abis_order_review();
