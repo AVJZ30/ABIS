@@ -277,3 +277,21 @@ dialog{border:0;padding:0;background:var(--paper);color:var(--ink);max-height:94
 .order-ug-schedule select{width:100%;min-height:45px;min-width:0;border:1px solid #cbdceb;border-radius:4px;background:var(--white);color:var(--ink);padding:9px 10px;font:inherit;font-size:16px}
 .order-ug-schedule select:disabled{opacity:.6}
 @media(prefers-reduced-motion:reduce){.order-ug-schedule{animation:none}}
+
+/* Selección de horarios sin menús nativos ni resaltado azul al tocar */
+.order-ug-group{margin-top:14px}
+.order-ug-label{font-weight:600;font-size:13px;margin:0 0 7px;color:var(--ink)}
+.order-ug-options{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+.order-ug-chip{display:grid;place-content:center;gap:2px;width:100%;min-height:44px;padding:8px 5px;background:var(--white);color:var(--ink);border:1px solid #cbdceb;border-radius:5px;font:inherit;font-size:13px;text-align:center;line-height:1.25;cursor:pointer;transition:background .15s,border-color .15s,color .15s}
+.order-ug-days .order-ug-chip{min-height:58px}
+.order-ug-days .order-ug-chip span{text-transform:capitalize;font-weight:600}
+.order-ug-chip small{font-size:11px;color:var(--muted)}
+.order-ug-chip:hover{border-color:var(--brown)}
+.order-ug-chip[aria-pressed=true]{border-color:var(--brown);background:var(--brown);color:var(--white);font-weight:600}
+.order-ug-chip[aria-pressed=true] small{color:var(--white)}
+@media(max-width:480px){.order-ug-options{grid-template-columns:repeat(3,minmax(0,1fr))}}
+:where(a,button,input,select,textarea,label,summary,[role="button"],[tabindex]){-webkit-tap-highlight-color:transparent}
+:where(a,button,input,select,textarea,summary,[role="button"],[tabindex]):focus:not(:focus-visible){outline:none}
+:where(input:not([type="radio"]):not([type="checkbox"]),select,textarea):focus{box-shadow:none}
+:where( a,button,input,select,textarea,summary,[role="button"],[tabindex]):focus-visible{outline:2px solid var(--brown);outline-offset:2px}
+@media(prefers-reduced-motion:reduce){.order-ug-chip{transition:none}}
