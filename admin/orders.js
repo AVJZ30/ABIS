@@ -1,6 +1,7 @@
 'use strict';
 const orderEl=id=>document.getElementById(id);
-const ORDER_FIELDS='id,created_at,status,reviewed_at,customer_names,customer_surnames,customer_id,customer_phone,bank,delivery,province,items,subtotal,shipping,total';
+const ORDER_BASE_FIELDS='id,created_at,status,reviewed_at,customer_names,customer_surnames,customer_id,customer_phone,bank,delivery,province,items,subtotal,shipping,total';
+const ORDER_FIELDS=ORDER_BASE_FIELDS+',ug_date,ug_time';
 const orderFmt=new Intl.NumberFormat('es-EC',{style:'currency',currency:'USD'});
 const orderDate=new Intl.DateTimeFormat('es-EC',{timeZone:'America/Guayaquil',dateStyle:'medium',timeStyle:'short'});
 const orderLabels={pending:'Por confirmar',confirmed:'Confirmado',rejected:'Rechazado'};
@@ -9,6 +10,7 @@ const orderBanks={pichincha:'Banco Pichincha',guayaquil:'Banco Guayaquil'};
 let orderFilter='pending',orderLimit=30,orderLoadVersion=0,orderDetailVersion=0,activeOrder=null,orderReviewBusy=false,orderLoading=false;
 const orderCode=id=>'ABI-'+String(id).replace(/-/g,'').slice(0,12).toUpperCase();
 const orderMoney=n=>orderFmt.format(Number(n)||0);
+function orderUGSchedule(row){if(!row.ug_date||!row.ug_time)return null;const d=new Date(row.ug_date+'T12:00:00Z');const [h,m]=String(row.ug_time).split(':').map(Number);if(!Number.isFinite(d.getTime())||!Number.isFinite(h)||!Number.isFinite(m))return null;const label=new Intl.DateTimeFormat('es-EC',{weekday:'long',day:'numeric',month:'long',timeZone:'UTC'}).format(d);return label+' · '+(h%12||12)+':'+String(m).padStart(2,'0')+(h<12?' a. m.':' p. m.');}
 const orderNode=(tag,value,cls)=>{const node=document.createElement(tag);if(value!=null)node.textContent=value;if(cls)node.className=cls;return node;};
 function orderMessage(msg='',error=false,id='ordersStatus'){const n=orderEl(id);n.textContent=msg;n.className='status '+(error?'error':'');}
 function orderError(err){return ['PGRST205','42P01','42501'].includes(err?.code)?'Activa supabase-pedidos.sql en tu proyecto Supabase para habilitar los pedidos.':'No se pudieron consultar los pedidos. Intenta nuevamente.';}
@@ -25,7 +27,7 @@ async function updateOrdersBadge(){
 function orderStatusChip(status){return orderNode('span',orderLabels[status]||status,'order-admin-status '+status);}
 function renderOrderCard(row){
  const card=orderNode('article',null,'order-admin-card'),main=orderNode('div'),side=orderNode('div',null,'order-admin-total');
- main.append(orderNode('h3',row.customer_names+' '+row.customer_surnames),orderNode('p',orderCode(row.id)+' · '+orderDate.format(new Date(row.created_at))),orderNode('p',(orderDeliveryNames[row.delivery]||row.delivery)+(row.province?' · '+row.province:'')),orderStatusChip(row.status));
+ main.append(orderNode('h3',row.customer_names+' '+row.customer_surnames),orderNode('p',orderCode(row.id)+' · '+orderDate.format(new Date(row.created_at))),orderNode('p',(orderDeliveryNames[row.delivery]||row.delivery)+(row.province?' · '+row.province:'')),orderStatusChip(row.status));if(orderUGSchedule(row))main.append(orderNode('p','Horario UG: '+orderUGSchedule(row)));
  side.append(orderNode('div',orderMoney(row.total)));const btn=orderNode('button','Ver pedido','ghost');btn.type='button';btn.onclick=()=>openOrderReview(row);side.append(btn);card.append(main,side);return card;
 }
 async function loadOrders(silent=false){
@@ -34,7 +36,9 @@ async function loadOrders(silent=false){
  const version=++orderLoadVersion;orderLoading=true;
  if(!silent)orderMessage('Cargando pedidos…');
  try{
-  const {data,count,error}=await db.from('abis_orders').select(ORDER_FIELDS,{count:'exact'}).eq('status',orderFilter).order('created_at',{ascending:false}).order('id',{ascending:false}).limit(orderLimit);
+  let result=await db.from('abis_orders').select(ORDER_FIELDS,{count:'exact'}).eq('status',orderFilter).order('created_at',{ascending:false}).order('id',{ascending:false}).limit(orderLimit);
+  if(['42703','PGRST204'].includes(result.error?.code))result=await db.from('abis_orders').select(ORDER_BASE_FIELDS,{count:'exact'}).eq('status',orderFilter).order('created_at',{ascending:false}).order('id',{ascending:false}).limit(orderLimit);
+  const {data,count,error}=result;
   if(version!==orderLoadVersion||!authorized)return;
   if(error)throw error;
   const host=orderEl('ordersList');host.replaceChildren();
@@ -48,7 +52,7 @@ async function loadOrders(silent=false){
 function renderReview(row){
  const details=orderEl('orderReviewDetails');details.replaceChildren();details.append(orderStatusChip(row.status));
  const table=orderNode('div',null,'order-review-table');
- for(const [label,value] of [['Cliente',row.customer_names+' '+row.customer_surnames],['Cédula',row.customer_id],['WhatsApp',row.customer_phone],['Fecha',orderDate.format(new Date(row.created_at))],['Banco',orderBanks[row.bank]||row.bank],['Entrega',orderDeliveryNames[row.delivery]||row.delivery],['Provincia',row.province],['Subtotal',orderMoney(row.subtotal)],['Envío',row.delivery==='indrive'?'Por coordinar':row.delivery==='ug'?'Gratis':orderMoney(row.shipping)],['Total a depositar',orderMoney(row.total)],['Revisado',row.reviewed_at?orderDate.format(new Date(row.reviewed_at)):null]]){
+ for(const [label,value] of [['Cliente',row.customer_names+' '+row.customer_surnames],['Cédula',row.customer_id],['WhatsApp',row.customer_phone],['Fecha',orderDate.format(new Date(row.created_at))],['Banco',orderBanks[row.bank]||row.bank],['Entrega',orderDeliveryNames[row.delivery]||row.delivery],['Provincia',row.province],['Horario UG',orderUGSchedule(row)],['Subtotal',orderMoney(row.subtotal)],['Envío',row.delivery==='indrive'?'Por coordinar':row.delivery==='ug'?'Gratis':orderMoney(row.shipping)],['Total a depositar',orderMoney(row.total)],['Revisado',row.reviewed_at?orderDate.format(new Date(row.reviewed_at)):null]]){
   if(value==null)continue;const box=orderNode('div');box.append(orderNode('small',label),orderNode('strong',value));table.append(box);
  }
  details.append(table,orderNode('h3','Prendas del pedido'));const lines=orderNode('div',null,'order-review-items');
