@@ -1,0 +1,155 @@
+'use strict';
+(function(){
+ const el=id=>document.getElementById(id);
+ const dialog=el('orderCheckout'),form=el('orderForm'),receiptInput=el('orderReceipt');
+ const banks=(window.ABIS_PAYMENT_BANKS||[]).filter(b=>b&&b.id&&b.name&&b.holder&&b.account);
+ const deliveryLabels={servientrega:'Servientrega',indrive:'inDrive (Guayaquil)',ug:'Entrega presencial en la UG'};
+ let orderLines=[],orderTotal=0,receiptFile=null,receiptUrl='',shareFile=null,shareUrl='',shareMessage='',generation=0,receiptVersion=0,preparing=false,receiptLoading=false;
+ const status=(message='')=>el('orderStatus').textContent=message;
+ function getLines(){
+  const groups=new Map();
+  for(const item of cart){
+   const p=validProducts.find(x=>x.id===item.id);
+   if(!p||!p.sizes.includes(item.size)||!p.colors.includes(item.color)||!Number.isFinite(p.price)||p.price<=0)continue;
+   const key=JSON.stringify([item.id,item.size,item.color]),row=groups.get(key)||{id:p.id,name:p.name,image:p.image,size:item.size,color:item.color,price:p.price,qty:0};
+   row.qty++;groups.set(key,row);
+  }
+  return [...groups.values()];
+ }
+ function signature(lines){return JSON.stringify(lines.map(({id,size,color,price,qty})=>[id,size,color,price,qty]));}
+ function round(n){return Math.round(n*100)/100;}
+ function selectedDelivery(){return form.querySelector('input[name="orderDelivery"]:checked')?.value||'';}
+ function selectedBank(){return banks.find(b=>b.id===form.querySelector('input[name="orderBank"]:checked')?.value);}
+ function releaseReceipt(){receiptVersion++;if(receiptUrl)URL.revokeObjectURL(receiptUrl);receiptUrl='';receiptFile=null;receiptLoading=false;el('orderReceiptPreview').hidden=true;el('orderReceiptPreview').removeAttribute('src');}
+ function invalidateShare(){generation++;shareFile=null;shareMessage='';if(shareUrl)URL.revokeObjectURL(shareUrl);shareUrl='';el('orderSharePreview').removeAttribute('src');el('orderSharePanel').hidden=true;el('orderShareStatus').textContent='';}
+ function clearCheckout(){generation++;preparing=false;releaseReceipt();invalidateShare();form.reset();orderLines=[];orderTotal=0;status();el('orderBankDetails').hidden=true;el('orderBankDetails').replaceChildren();}
+ function renderItems(){
+  const node=el('orderItems');node.replaceChildren();
+  orderTotal=round(orderLines.reduce((total,x)=>total+x.price*x.qty,0));
+  for(const x of orderLines){
+   const item=document.createElement('div');item.className='order-item';
+   const img=document.createElement('img');img.src=x.image;img.alt=x.name;img.loading='lazy';
+   const info=document.createElement('div'),title=document.createElement('strong'),details=document.createElement('small');title.textContent=x.name;details.textContent='Talla '+x.size+' · '+x.color+' · Cantidad: '+x.qty;info.append(title,details);
+   const price=document.createElement('strong');price.textContent=money(round(x.price*x.qty));item.append(img,info,price);node.append(item);
+  }
+  el('orderSubtotal').textContent=money(orderTotal);el('orderTotal').textContent=money(orderTotal);
+ }
+ function renderDelivery(){
+  const delivery=selectedDelivery();
+  el('orderDeliveryCost').textContent=delivery==='ug'?'Gratis':delivery==='servientrega'||delivery==='indrive'?'Por coordinar':'Selecciona entrega';
+  el('orderUGNote').hidden=delivery!=='ug';
+  el('orderDeliveryNote').textContent=delivery==='indrive'?'El costo del motorizado depende de tu sector de Guayaquil. Se coordina después y no se suma al depósito.':delivery==='servientrega'?'El envío por Servientrega se confirma por separado. No se suma al depósito.':delivery==='ug'?'No se añade ningún costo de entrega.':'Elige una entrega. Solo debes depositar el total de las prendas.';
+ }
+ function renderBanks(){
+  const host=el('orderBankOptions');host.replaceChildren();el('orderBankUnavailable').hidden=banks.length>0;
+  for(const b of banks){
+   const label=document.createElement('label');label.className='order-bank-choice';label.dataset.bank=b.id;label.style.setProperty('--bank-color',b.color||'#73503f');label.style.setProperty('--bank-text',b.textColor||'#fff');
+   const input=document.createElement('input');input.type='radio';input.name='orderBank';input.value=b.id;input.required=true;
+   const badge=document.createElement('span');badge.className='bank-mark';const fallback=document.createElement('span');fallback.textContent=b.mark||b.name.slice(0,2);badge.append(fallback);
+   if(b.logo){const img=document.createElement('img');img.src=b.logo;img.alt='';img.referrerPolicy='no-referrer';img.onload=()=>{fallback.hidden=true;};img.onerror=()=>{img.remove();fallback.hidden=false;};badge.append(img);}
+   const name=document.createElement('span');name.textContent=b.name;label.append(input,badge,name);host.append(label);
+  }
+ }
+ async function copyValue(value,button){
+  try{if(navigator.clipboard?.writeText)await navigator.clipboard.writeText(value);else{const input=document.createElement('textarea');input.value=value;dialog.append(input);input.select();try{if(!document.execCommand('copy'))throw Error();}finally{input.remove();}}button.textContent='Copiado';setTimeout(()=>{button.textContent='Copiar';},1400);}
+  catch{status('No se pudo copiar. Puedes seleccionar el dato manualmente.');}
+ }
+ function renderBankDetails(){
+  const host=el('orderBankDetails'),b=selectedBank();host.replaceChildren();host.hidden=!b;if(!b)return;
+  for(const [label,value] of [['Titular',b.holder],['Tipo de cuenta',b.type],['Número de cuenta',b.account],['Cédula del titular',b.identification],['Correo',b.email]]){
+   if(!value)continue;const row=document.createElement('div');row.className='bank-data';const part=document.createElement('div'),caption=document.createElement('small'),strong=document.createElement('strong');caption.textContent=label;strong.textContent=value;part.append(caption,strong);const copy=document.createElement('button');copy.type='button';copy.textContent='Copiar';copy.setAttribute('aria-label','Copiar '+label);copy.onclick=()=>copyValue(value,copy);row.append(part,copy);host.append(row);
+  }
+ }
+ function refreshButton(){el('orderPrepare').disabled=preparing||receiptLoading||!receiptFile||!banks.length||!selectedBank()||!selectedDelivery()||!orderLines.length;}
+ function validateForm(){
+  if(!form.reportValidity()){status('Completa los campos obligatorios.');return false;}
+  if(!/^\d{10}$/.test(el('orderIdNumber').value.trim())){status('Ingresa una cédula de 10 dígitos.');return false;}
+  const phone=el('orderPhone').value.replace(/\D/g,'');if(phone.length<9||phone.length>15){status('Ingresa un número de WhatsApp válido.');return false;}
+  if(!receiptFile||!selectedBank()||!selectedDelivery()){status('Selecciona la cuenta, la entrega y el comprobante.');return false;}
+  if(!el('orderNames').value.trim()||!el('orderSurnames').value.trim()){status('Ingresa tus nombres y apellidos.');return false;}
+  if(signature(getLines())!==signature(orderLines)){status('El carrito cambió. Revisa el nuevo total antes de continuar.');return false;}
+  return true;
+ }
+ async function decodePhoto(blob){
+  if(typeof createImageBitmap==='function'){try{return await createImageBitmap(blob);}catch{}}
+  const url=URL.createObjectURL(blob);try{const img=new Image();await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=()=>reject(Error('No se pudo leer la foto. Usa JPG, PNG o WebP.'));img.src=url;});return img;}finally{URL.revokeObjectURL(url);}
+ }
+ async function fetchProductImage(url){
+  if(!url)return null;
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),3000);
+  try{const r=await fetch(url,{signal:controller.signal,mode:'cors'});if(!r.ok)return null;return await decodePhoto(await r.blob());}catch{return null;}finally{clearTimeout(timer);}
+ }
+ function imageSize(img){return [img.naturalWidth||img.width,img.naturalHeight||img.height];}
+ function canvasBlob(canvas){return new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error('No se pudo preparar la imagen.')),'image/jpeg',.92));}
+ function wrapText(ctx,value,width){const rows=[];let line='';for(const word of String(value).split(/\s+/)){
+   if(!word)continue;if(ctx.measureText(line?line+' '+word:word).width<=width){line=line?line+' '+word:word;continue;}
+   if(line){rows.push(line);line='';}if(ctx.measureText(word).width<=width){line=word;continue;}
+   let chunk='';for(const ch of word){if(chunk&&ctx.measureText(chunk+ch).width>width){rows.push(chunk);chunk='';}chunk+=ch;}line=chunk;
+  }if(line)rows.push(line);return rows.length?rows:[''];}
+ async function createOrderImage(data,original){
+  const receipt=await decodePhoto(original);const [rw,rh]=imageSize(receipt);if(!rw||!rh){receipt.close?.();throw Error('Comprobante inválido.');}
+  const W=1000,margin=46,content=W-margin*2;
+  const thumbs=await Promise.all(data.lines.map((x,i)=>i<16?fetchProductImage(x.image):null));
+  const canvas=document.createElement('canvas');canvas.width=W;const ctx=canvas.getContext('2d');
+  if(!ctx){receipt.close?.();thumbs.forEach(x=>x?.close?.());throw Error('El navegador no puede generar imágenes.');}
+  const operations=[];let y=46;
+  function text(value,font='26px Arial',color='#292723',x=margin,max=content,lineHeight=35){ctx.font=font;const lines=wrapText(ctx,value,max);for(const line of lines){const py=y;operations.push(c=>{c.font=font;c.fillStyle=color;c.textBaseline='top';c.fillText(line,x,py);});y+=lineHeight;}}
+  function divider(){const py=y;y+=23;operations.push(c=>{c.strokeStyle='#d9d1c6';c.lineWidth=2;c.beginPath();c.moveTo(margin,py);c.lineTo(W-margin,py);c.stroke();});}
+  text('Abi´ S DENIM','bold 46px Georgia','#30251d',margin,content,58);text('PEDIDO '+data.id,'bold 28px Arial','#73503f');text('Pago pendiente de verificación','bold 25px Arial','#9a5428');y+=12;divider();
+  text('DATOS DE COMPRA','bold 27px Arial');text(data.names+' '+data.surnames);text('Cédula: '+data.idNumber);text('WhatsApp: '+data.phone);text('Banco: '+data.bank.name);text('Entrega: '+data.delivery);y+=12;divider();
+  text('PRENDAS','bold 30px Arial');y+=8;
+  for(const [i,row] of data.lines.entries()){
+   const top=y,thumb=thumbs[i],x=thumb?margin+130:margin,max=W-margin-x;
+   if(thumb){const [iw,ih]=imageSize(thumb);if(iw&&ih){const scale=Math.min(106/iw,128/ih),tw=iw*scale,th=ih*scale;operations.push(c=>{c.fillStyle='#ede6dd';c.fillRect(margin,top,110,130);c.drawImage(thumb,margin+(110-tw)/2,top+(130-th)/2,tw,th);});}}
+   text(row.name,'bold 29px Arial','#292723',x,max,38);
+   text('Talla: '+row.size+' · Color: '+row.color,'24px Arial','#554d45',x,max,33);
+   text('Cantidad: '+row.qty+' × '+money(row.price)+' = '+money(round(row.qty*row.price)),'bold 25px Arial','#292723',x,max,34);
+   y=Math.max(y,top+(thumb?136:100))+12;divider();
+  }
+  text('TOTAL DE PRODUCTOS: '+money(data.total),'bold 34px Arial','#292723',margin,content,44);
+  text(data.delivery==='Entrega presencial en la UG'?'Entrega gratis.':'Envío por coordinar; no incluido en el depósito.','24px Arial','#554d45',margin,content,33);y+=16;divider();text('COMPROBANTE DE TRANSFERENCIA','bold 28px Arial');y+=10;
+  const factor=Math.min(content/rw,2200/rh),pw=rw*factor,ph=rh*factor,receiptTop=y;
+  operations.push(c=>{c.fillStyle='#f4f0eb';c.fillRect(margin,receiptTop,content,ph);c.drawImage(receipt,margin+(content-pw)/2,receiptTop,pw,ph);});
+  y+=ph+margin;
+  if(y>22000){receipt.close?.();thumbs.forEach(x=>x?.close?.());throw Error('El pedido es demasiado grande para una sola imagen. Contacta a la tienda por WhatsApp.');}
+  canvas.height=Math.ceil(y);ctx.fillStyle='#fffdf9';ctx.fillRect(0,0,W,canvas.height);
+  try{operations.forEach(draw=>draw(ctx));const blob=await canvasBlob(canvas);return new File([blob],'Pedido-'+data.id+'.jpg',{type:'image/jpeg'});}
+  finally{receipt.close?.();thumbs.forEach(x=>x?.close?.());canvas.width=1;canvas.height=1;}
+ }
+ function makeText(data){
+  return ['¡Hola, Abi´ S DENIM!','*Pedido '+data.id+'*','Cliente: '+data.names+' '+data.surnames,'WhatsApp: '+data.phone,'Banco: '+data.bank.name,'Entrega: '+data.delivery,'',...data.lines.map((x,i)=>(i+1)+'. '+x.name+' | Talla '+x.size+' | '+x.color+' | '+x.qty+' ud. | '+money(round(x.qty*x.price))),'','*Total de productos: '+money(data.total)+'*',data.delivery==='Entrega presencial en la UG'?'Entrega gratis.':'Costo de envío por coordinar.','Adjunto el comprobante de transferencia. Pago pendiente de verificación.'].join('\n');
+ }
+ receiptInput.addEventListener('change',async()=>{
+  invalidateShare();releaseReceipt();status();const file=receiptInput.files?.[0];if(!file){refreshButton();return;}
+  if(!file.type.startsWith('image/')||file.size>15*1024*1024||!file.size){receiptInput.value='';status('Selecciona una fotografía válida de hasta 15 MB.');refreshButton();return;}
+  const version=receiptVersion;receiptLoading=true;refreshButton();
+  try{const img=await decodePhoto(file);img.close?.();if(version!==receiptVersion||!dialog.open)return;receiptFile=file;receiptUrl=URL.createObjectURL(file);el('orderReceiptPreview').src=receiptUrl;el('orderReceiptPreview').hidden=false;}
+  catch(error){if(version===receiptVersion){receiptInput.value='';status(error.message||'No se pudo abrir la foto.');}}
+  finally{if(version===receiptVersion){receiptLoading=false;refreshButton();}}
+ });
+ form.addEventListener('input',e=>{if(e.target===receiptInput)return;invalidateShare();status();refreshButton();});
+ form.addEventListener('change',e=>{if(e.target.name==='orderDelivery')renderDelivery();if(e.target.name==='orderBank')renderBankDetails();if(e.target!==receiptInput){invalidateShare();refreshButton();}});
+ form.addEventListener('submit',async e=>{
+  e.preventDefault();if(preparing||!validateForm())return;invalidateShare();const version=generation;preparing=true;refreshButton();status('Preparando la imagen del pedido…');
+  const data={id:'ABI-'+Date.now().toString(36).toUpperCase()+'-'+Math.random().toString(36).slice(2,5).toUpperCase(),names:el('orderNames').value.trim(),surnames:el('orderSurnames').value.trim(),idNumber:el('orderIdNumber').value.trim(),phone:el('orderPhone').value.trim(),delivery:deliveryLabels[selectedDelivery()],bank:selectedBank(),lines:orderLines.map(x=>({...x})),total:orderTotal};
+  try{const file=await createOrderImage(data,receiptFile);if(version!==generation||!dialog.open)return;shareFile=file;shareMessage=makeText(data);shareUrl=URL.createObjectURL(file);el('orderSharePreview').src=shareUrl;el('orderSharePanel').hidden=false;status('Comprobante listo. Envíalo por WhatsApp.');el('orderSharePanel').scrollIntoView({behavior:'smooth',block:'nearest'});}
+  catch(error){if(version===generation)status(error.message||'No se pudo preparar el comprobante.');}
+  finally{preparing=false;refreshButton();}
+ });
+ function downloadImage(){if(!shareFile||!shareUrl)return;const a=document.createElement('a');a.href=shareUrl;a.download=shareFile.name;dialog.append(a);a.click();a.remove();el('orderShareStatus').textContent='Imagen preparada para descargar. Adjunta el archivo a WhatsApp.';}
+ el('orderShare').onclick=async()=>{
+  if(!shareFile)return;const canShare=files=>{try{return !!navigator.canShare?.({files});}catch{return false;}};const files=[shareFile];if(receiptFile&&canShare([shareFile,receiptFile]))files.push(receiptFile);
+  if(navigator.share&&canShare(files)){try{await navigator.share({files,text:shareMessage,title:'Pedido Abi´ S DENIM'});el('orderShareStatus').textContent='Se abrió el menú de compartir. Confirma el envío en WhatsApp.';return;}catch(error){if(error.name==='AbortError'){el('orderShareStatus').textContent='Envío cancelado. Tu comprobante sigue disponible.';return;}}}
+  downloadImage();el('orderShareStatus').textContent='Tu navegador no permite enviar fotografías directamente. Descarga la imagen y pulsa Abrir WhatsApp y adjunta el archivo.';
+ };
+ el('orderDownload').onclick=downloadImage;
+ el('orderChat').onclick=()=>{if(shareMessage)window.open(wa(shareMessage),'_blank','noopener');};
+ el('buyOnline').onclick=()=>{
+  if(!initialized||!cart.length)return;clearCheckout();orderLines=getLines();if(!orderLines.length)return;
+  renderItems();renderBanks();renderBankDetails();renderDelivery();refreshButton();el('bag').close();dialog.showModal();dialog.scrollTop=0;
+ };
+ el('orderBack').onclick=()=>{dialog.close();renderCart();el('bag').showModal();};
+ el('orderClose').onclick=()=>dialog.close();
+ dialog.addEventListener('close',()=>{if(!dialog.open)clearCheckout();});
+ window.abisCheckoutCartChanged=()=>{if(!dialog.open)return;const changed=getLines();if(signature(changed)===signature(orderLines))return;orderLines=changed;invalidateShare();renderItems();status('El catálogo cambió. Confirma el nuevo total antes de transferir o comunícate con la tienda si ya pagaste.');refreshButton();};
+})();
