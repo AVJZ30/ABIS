@@ -100,3 +100,6 @@
 @media(prefers-reduced-motion:reduce){.order-arrival-toast{animation:none}}
 
 @media(max-width:420px){.header{padding-inline:9px}.header .brand{font-size:28px}.header-actions>.ghost{padding:8px 7px;font-size:11px;min-height:38px}.header-actions{gap:5px}}
+
+/* PWA del administrador */
+.order-alert-panel #orderAlertsInstall,.order-alert-panel #orderAlertsDevice{width:100%;min-height:42px;white-space:normal}
