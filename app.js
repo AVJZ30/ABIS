@@ -110,13 +110,13 @@ function openQuickProduct(p){
 $('productDetail').addEventListener('close',()=>{activeProductId=null;$('detailImage').removeAttribute('src');$('detailThumbnails').replaceChildren();$('detailOptions').replaceChildren();});
 function renderCart(){
  $('cartCount').textContent=cart.length;$('mobileCartCount').textContent=cart.length;$('bagItems').replaceChildren();let total=0,unknown=0;
- if(!initialized){const p=document.createElement('p');p.className='bag-empty';p.textContent='Estamos consultando tu bolsa.';$('bagItems').append(p);$('bagTotal').textContent='';$('checkout').disabled=true;return;}
+ if(!initialized){const p=document.createElement('p');p.className='bag-empty';p.textContent='Estamos consultando tu bolsa.';$('bagItems').append(p);$('bagTotal').textContent='';$('checkout').disabled=true;$('buyOnline').disabled=true;return;}
  if(!cart.length){const p=document.createElement('p');p.className='bag-empty';p.textContent='Tu bolsa está vacía.';$('bagItems').append(p)}
  cart.forEach((x,i)=>{const p=validProducts.find(p=>p.id===x.id);if(typeof p.price==='number')total+=p.price;else unknown++;
  const line=document.createElement('div');line.className='bag-item';const img=document.createElement('img');img.src=p.image;img.alt=p.name;
  const info=document.createElement('div');const title=document.createElement('h3');title.textContent=p.name;const text=document.createElement('p');text.textContent='Talla '+x.size+' · '+x.color;const unit=document.createElement('p');unit.className='bag-unit';unit.textContent=money(p.price); info.append(title,text,unit);
  const remove=document.createElement('button');remove.type='button';remove.textContent='×';remove.setAttribute('aria-label','Quitar '+p.name);remove.addEventListener('click',()=>{cart.splice(i,1);save();renderCart()});line.append(img,info,remove);$('bagItems').append(line)});
- $('bagTotal').textContent=cart.length?'Subtotal: '+(unknown?'Por confirmar'+(total?' ('+money(total)+' conocidos)':''):money(total)):'0 prendas';$('checkout').disabled=!cart.length;
+ $('bagTotal').textContent=cart.length?'Subtotal: '+(unknown?'Por confirmar'+(total?' ('+money(total)+' conocidos)':''):money(total)):'0 prendas';$('checkout').disabled=!cart.length;$('buyOnline').disabled=!cart.length;window.abisCheckoutCartChanged?.();
 }
 for(const id of ['openBag','openMobileBag'])$(id).addEventListener('click',()=>{renderCart();$('bag').showModal()});
 $('checkout').addEventListener('click',()=>{
