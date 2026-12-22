@@ -182,7 +182,29 @@
   if(error&&error.code!=='23505')throw Error(['PGRST205','42P01','42501'].includes(error.code)?'El registro de pedidos todavía no está disponible. Contacta a la tienda por WhatsApp y conserva tu comprobante.':(error.code==='P0001'?error.message:'No se pudo guardar el pedido. Revisa tu conexión y vuelve a intentar.'));
  }
  function makeText(data){
-  return ['¡Hola, Abi´ S DENIM!','*Pedido '+data.id+'*','Cliente: '+data.names+' '+data.surnames,'WhatsApp: '+data.phone,'Banco: '+data.bank.name,'Entrega: '+data.delivery,...(data.province?['Provincia: '+data.province]:[]),'',...data.lines.map((x,i)=>(i+1)+'. '+x.name+' | Talla '+x.size+' | '+x.color+' | '+x.qty+' ud. | '+money(round(x.qty*x.price))),'','Subtotal de productos: '+money(data.subtotal),deliverySummary(data),'*Total a depositar: '+money(data.total)+'*','El comprobante de transferencia se guardó en la página junto con este pedido. Pago pendiente de verificación.'].join('\n');
+  const lines=data.lines.flatMap((x,i)=>[
+   (i+1)+'. *'+x.name+'*',
+   'Talla: '+x.size+' · Color: '+x.color,
+   'Cantidad: '+x.qty+' · Precio unitario: '+money(x.price),
+   'Importe: *'+money(round(x.qty*x.price))+'*',''
+  ]);
+  return [
+   '¡Hola, Abi´ S DENIM!','',
+   '*PEDIDO '+data.id+'*','',
+   '*DATOS DEL CLIENTE*',
+   'Nombre: '+data.names+' '+data.surnames,
+   'WhatsApp: '+data.phone,'',
+   '*PRENDAS DEL PEDIDO*',
+   ...lines,
+   '*ENTREGA Y PAGO*',
+   'Banco: '+data.bank.name,
+   'Entrega: '+data.delivery,
+   ...(data.province?['Provincia: '+data.province]:[]),
+   '','*RESUMEN DE COMPRA*',
+   'Subtotal de productos: *'+money(data.subtotal)+'*',
+   deliverySummary(data),
+   '*TOTAL A PAGAR: '+money(data.total)+'*'
+  ].join('\n');
  }
  receiptInput.addEventListener('change',async()=>{
   invalidateShare();releaseReceipt();status();const file=receiptInput.files?.[0];if(!file){refreshButton();return;}
