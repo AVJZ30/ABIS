@@ -78,9 +78,10 @@ begin
  select id into existing_id from public.abis_sales where id = p_sale_id and created_by = actor;
  if existing_id is null then raise exception 'No se pudo registrar la venta'; end if;
  return existing_id;
-end
-$$;
+end;
+$;
 revoke all on function public.abis_register_sale(uuid,jsonb) from public, anon, authenticated;
 grant execute on function public.abis_register_sale(uuid,jsonb) to authenticated;
 commit;
+notify pgrst, 'reload schema';
 select count(*) as ventas_registradas from public.abis_sales;
