@@ -8,6 +8,7 @@ const orderLabels={pending:'Por confirmar',confirmed:'Confirmado',rejected:'Rech
 const orderDeliveryNames={servientrega:'Servientrega',indrive:'inDrive · Guayaquil',ug:'Presencial en la UG'};
 const orderBanks={pichincha:'Banco Pichincha',guayaquil:'Banco Guayaquil'};
 let orderFilter='pending',orderLimit=30,orderLoadVersion=0,orderDetailVersion=0,activeOrder=null,orderReviewBusy=false,orderLoading=false;
+let alertVersion=0,alertBusy=false,alertBaseline=false,alertNewest=0,alertNewestIds=new Set(),alertHistory=[],alertToastTimer=null,alertDeviceEnabled=false,alertNative=null;
 const orderCode=id=>'ABI-'+String(id).replace(/-/g,'').slice(0,12).toUpperCase();
 const orderMoney=n=>orderFmt.format(Number(n)||0);
 function orderUGSchedule(row){if(!row.ug_date||!row.ug_time)return null;const d=new Date(row.ug_date+'T12:00:00Z');const [h,m]=String(row.ug_time).split(':').map(Number);if(!Number.isFinite(d.getTime())||!Number.isFinite(h)||!Number.isFinite(m))return null;const label=new Intl.DateTimeFormat('es-EC',{weekday:'long',day:'numeric',month:'long',timeZone:'UTC'}).format(d);return label+' · '+(h%12||12)+':'+String(m).padStart(2,'0')+(h<12?' a. m.':' p. m.');}
@@ -15,15 +16,87 @@ const orderNode=(tag,value,cls)=>{const node=document.createElement(tag);if(valu
 function orderMessage(msg='',error=false,id='ordersStatus'){const n=orderEl(id);n.textContent=msg;n.className='status '+(error?'error':'');}
 function orderError(err){return ['PGRST205','42P01','42501'].includes(err?.code)?'Activa supabase-pedidos.sql en tu proyecto Supabase para habilitar los pedidos.':'No se pudieron consultar los pedidos. Intenta nuevamente.';}
 function resetOrdersSession(){
- orderLoadVersion++;orderDetailVersion++;orderLoading=false;orderReviewBusy=false;activeOrder=null;orderFilter='pending';orderLimit=30;
+ resetOrderAlerts();orderLoadVersion++;orderDetailVersion++;orderLoading=false;orderReviewBusy=false;activeOrder=null;orderFilter='pending';orderLimit=30;
  orderEl('ordersList').replaceChildren();orderEl('ordersCount').textContent='';orderEl('pendingOrderBadge').hidden=true;
  orderEl('orderReviewDetails').replaceChildren();orderEl('orderReviewReceipt').replaceChildren();if(orderEl('orderReviewDialog').open)orderEl('orderReviewDialog').close();
  for(const b of document.querySelectorAll('[data-order-filter]'))b.setAttribute('aria-pressed',String(b.dataset.orderFilter==='pending'));
 }
-async function updateOrdersBadge(){
- if(!authorized||!db)return;
- try{const {count,error}=await db.from('abis_orders').select('id',{count:'exact',head:true}).eq('status','pending');if(error||!authorized)return;const badge=orderEl('pendingOrderBadge');badge.textContent=count??0;badge.hidden=!count;}catch{}
+function toggleOrderAlerts(open){
+ orderEl('orderAlertsPanel').hidden=!open;orderEl('orderAlertsBell').setAttribute('aria-expanded',String(open));
 }
+function hideOrderArrival(){clearTimeout(alertToastTimer);orderEl('orderArrivalToast').hidden=true;}
+function resetOrderAlerts(){
+ alertVersion++;alertBusy=false;alertBaseline=false;alertNewest=0;alertNewestIds.clear();alertHistory=[];alertDeviceEnabled=false;
+ alertNative?.close();alertNative=null;hideOrderArrival();toggleOrderAlerts(false);
+ orderEl('orderAlertsWrap').hidden=true;orderEl('orderAlertsBadge').hidden=true;orderEl('orderAlertsList').replaceChildren();
+ orderEl('orderAlertsSummary').textContent='Consultando pedidos…';orderEl('orderAlertsDeviceStatus').textContent='';
+}
+function orderDeviceSupported(){return typeof Notification!=='undefined'&&typeof Notification.requestPermission==='function'&&window.isSecureContext;}
+function renderOrderAlertDevice(){
+ const btn=orderEl('orderAlertsDevice');btn.hidden=!orderDeviceSupported();
+ btn.textContent=alertDeviceEnabled?'Desactivar avisos del navegador':'Activar avisos del navegador';
+ btn.setAttribute('aria-pressed',String(alertDeviceEnabled));
+}
+function goPendingOrders(){
+ if(!authorized)return;toggleOrderAlerts(false);hideOrderArrival();orderFilter='pending';orderLimit=30;
+ for(const b of document.querySelectorAll('[data-order-filter]'))b.setAttribute('aria-pressed',String(b.dataset.orderFilter==='pending'));
+ if(location.hash==='#pedidos')loadOrders();else location.hash='#pedidos';
+}
+function renderAlertHistory(){
+ const host=orderEl('orderAlertsList');host.replaceChildren();
+ if(!alertHistory.length){host.append(orderNode('p','Aún no han llegado pedidos nuevos en esta sesión.','order-alert-summary'));return;}
+ for(const row of alertHistory){const item=orderNode('div',null,'order-alert-item');item.append(orderNode('strong','Nuevo pedido '+orderCode(row.id)),orderNode('small',orderDate.format(new Date(row.created_at))));host.append(item);}
+}
+function processOrderAlerts(rows,count){
+ const stamped=rows.map(row=>({...row,stamp:Date.parse(row.created_at)})).filter(x=>Number.isFinite(x.stamp));
+ const current=stamped.length?Math.max(...stamped.map(row=>row.stamp)):0;
+ const fresh=alertBaseline?stamped.filter(row=>row.stamp>alertNewest||(row.stamp===alertNewest&&!alertNewestIds.has(row.id))):[];
+ if(current>alertNewest){alertNewest=current;alertNewestIds=new Set(stamped.filter(row=>row.stamp===current).map(row=>row.id));}
+ else if(current===alertNewest){for(const row of stamped.filter(row=>row.stamp===current))alertNewestIds.add(row.id);}
+ alertBaseline=true;
+ if(fresh.length){
+  alertHistory=[...fresh,...alertHistory].slice(0,10);
+  const label=fresh.length===1?'¡Nuevo pedido!':'¡'+fresh.length+' pedidos nuevos!';
+  const description=fresh.length===1?orderCode(fresh[0].id)+' · Pendiente de confirmación':'Revisa los pedidos pendientes de confirmar.';
+  orderEl('orderArrivalTitle').textContent=label;orderEl('orderArrivalText').textContent=description;orderEl('orderArrivalToast').hidden=false;
+  clearTimeout(alertToastTimer);alertToastTimer=setTimeout(hideOrderArrival,15000);
+  if(alertDeviceEnabled&&orderDeviceSupported()&&Notification.permission==='granted'){
+   try{alertNative?.close();alertNative=new Notification('Abi´ S DENIM · '+label,{body:description,icon:'../favicon/android-chrome-192x192.png',tag:'abis-orders'});
+    alertNative.onclick=()=>{if(authorized){window.focus();goPendingOrders();}alertNative?.close();};
+   }catch{alertDeviceEnabled=false;renderOrderAlertDevice();orderEl('orderAlertsDeviceStatus').textContent='Este navegador solo admite avisos dentro del panel.';}
+  }
+ }
+ renderAlertHistory();
+ const badge=orderEl('pendingOrderBadge'),headerBadge=orderEl('orderAlertsBadge');
+ for(const b of [badge,headerBadge]){b.textContent=count??0;b.hidden=!count;}
+ orderEl('orderAlertsBell').setAttribute('aria-label','Notificaciones de pedidos: '+(count??0)+' por confirmar');
+ orderEl('orderAlertsSummary').textContent=count?count+' '+(count===1?'pedido por confirmar':'pedidos por confirmar'):'No hay pedidos por confirmar.';
+}
+async function updateOrdersBadge(){
+ if(!authorized||!db||alertBusy)return;const version=alertVersion;alertBusy=true;
+ orderEl('orderAlertsWrap').hidden=false;renderOrderAlertDevice();
+ try{
+  const {data,count,error}=await db.from('abis_orders').select('id,created_at',{count:'exact'}).eq('status','pending').order('created_at',{ascending:false}).order('id',{ascending:false}).limit(100);
+  if(error||!authorized||version!==alertVersion)return;
+  processOrderAlerts(data||[],count??data?.length??0);
+ }catch{}finally{if(version===alertVersion)alertBusy=false;}
+}
+orderEl('orderAlertsBell').onclick=()=>{const open=orderEl('orderAlertsPanel').hidden;toggleOrderAlerts(open);if(open)updateOrdersBadge();};
+orderEl('orderAlertsClose').onclick=()=>toggleOrderAlerts(false);
+orderEl('orderAlertsGo').onclick=goPendingOrders;orderEl('orderArrivalGo').onclick=goPendingOrders;orderEl('orderArrivalDismiss').onclick=hideOrderArrival;
+document.addEventListener('click',event=>{if(!orderEl('orderAlertsWrap').contains(event.target))toggleOrderAlerts(false);});
+document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!orderEl('orderAlertsPanel').hidden){toggleOrderAlerts(false);orderEl('orderAlertsBell').focus();}});
+orderEl('orderAlertsDevice').onclick=async()=>{
+ if(!authorized||!orderDeviceSupported())return;const version=alertVersion;
+ if(alertDeviceEnabled){alertDeviceEnabled=false;alertNative?.close();orderEl('orderAlertsDeviceStatus').textContent='Avisos del navegador desactivados.';renderOrderAlertDevice();return;}
+ try{
+  const permission=Notification.permission==='granted'?'granted':await Notification.requestPermission();
+  if(!authorized||version!==alertVersion)return;
+  if(permission==='granted'){alertDeviceEnabled=true;orderEl('orderAlertsDeviceStatus').textContent='Avisos activados mientras el panel esté abierto.';}
+  else orderEl('orderAlertsDeviceStatus').textContent='Sin permiso del navegador. Seguirás viendo los avisos en el panel.';
+ }catch{if(authorized&&version===alertVersion)orderEl('orderAlertsDeviceStatus').textContent='Los avisos del dispositivo no están disponibles.';}
+ if(authorized&&version===alertVersion)renderOrderAlertDevice();
+};
 function orderStatusChip(status){return orderNode('span',orderLabels[status]||status,'order-admin-status '+status);}
 function renderOrderCard(row){
  const card=orderNode('article',null,'order-admin-card'),main=orderNode('div'),side=orderNode('div',null,'order-admin-total');
@@ -95,6 +168,6 @@ orderEl('orderReviewDialog').addEventListener('close',()=>{orderDetailVersion++;
 orderEl('orderConfirm').onclick=()=>reviewOrder('confirmed');orderEl('orderReject').onclick=()=>reviewOrder('rejected');orderEl('ordersReload').onclick=()=>loadOrders();
 orderEl('ordersMore').onclick=()=>{orderLimit+=30;loadOrders();};
 for(const button of document.querySelectorAll('[data-order-filter]'))button.onclick=()=>{orderFilter=button.dataset.orderFilter;orderLimit=30;for(const b of document.querySelectorAll('[data-order-filter]'))b.setAttribute('aria-pressed',String(b===button));loadOrders();};
-setInterval(()=>{if(!authorized||document.hidden)return;if(viewName==='orders'&&!orderEl('orderReviewDialog').open)loadOrders(true);else updateOrdersBadge();},12000);
+setInterval(()=>{if(!authorized)return;if(document.hidden){if(alertDeviceEnabled)updateOrdersBadge();return;}if(viewName==='orders'&&!orderEl('orderReviewDialog').open)loadOrders(true);else updateOrdersBadge();},12000);
 document.addEventListener('visibilitychange',()=>{if(!authorized||document.hidden)return;if(viewName==='orders'&&!orderEl('orderReviewDialog').open)loadOrders(true);else updateOrdersBadge();});
 if(authorized){updateOrdersBadge();if(viewName==='orders')loadOrders();}
