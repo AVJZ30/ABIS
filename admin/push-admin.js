@@ -1,15 +1,16 @@
 'use strict';
 (function(){
  const get=id=>document.getElementById(id);
- const btn=get('orderAlertsDevice'),note=get('orderAlertsDeviceStatus'),install=get('orderAlertsInstall');
+ const btn=get('orderAlertsDevice'),note=get('orderAlertsDeviceStatus'),install=get('orderAlertsInstall'),installCard=get('adminInstallCard'),installButton=get('adminInstallButton'),installStatus=get('adminInstallStatus');
  const base=ABIS_SUPABASE_URL+'/functions/v1/abis-order-push';
- let registration=null,version=0,active=false,busy=false,publicKey=null,installEvent=null,initRunning=false;
- const supported=()=>window.isSecureContext&&'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
+ let registration=null,registrationPromise=null,version=0,active=false,busy=false,publicKey=null,installEvent=window.abisDeferredInstall||null,initRunning=false,installedHere=false;
+ const workerSupported=()=>window.isSecureContext&&'serviceWorker' in navigator;
+ const supported=()=>workerSupported()&&'PushManager' in window&&'Notification' in window;
  const standalone=()=>window.matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
  function status(message=''){note.textContent=message;}
  function paint(){
   btn.hidden=!authorized;btn.disabled=busy;btn.textContent=active?'Desactivar notificaciones push':'Activar notificaciones push';btn.setAttribute('aria-pressed',String(active));
-  install.hidden=!authorized||standalone();
+  install.hidden=!authorized||standalone()||installedHere;installCard.hidden=install.hidden;
  }
  window.abisRenderPushButton=paint;
  async function api(action=null,payload={}){
@@ -25,16 +26,20 @@
  function setPushPreference(on){try{localStorage.setItem('abis-admin-push-enabled',on?'yes':'no');}catch{}}
  function optedOut(){try{return localStorage.getItem('abis-admin-push-enabled')==='no';}catch{return false;}}
  async function ensureRegistration(){
+  if(!workerSupported())throw Error('El navegador no admite aplicaciones web.');
   if(registration)return registration;
-  const reg=await navigator.serviceWorker.register('/admin/sw.js',{scope:'/admin/',updateViaCache:'none'});
-  if(reg.active)return registration=reg;
-  registration=await navigator.serviceWorker.ready;return registration;
+  if(!registrationPromise)registrationPromise=(async()=>{
+   const reg=await navigator.serviceWorker.register('/admin/sw.js',{scope:'/admin/',updateViaCache:'none'});
+   registration=reg.active?reg:await navigator.serviceWorker.ready;return registration;
+  })().catch(error=>{registrationPromise=null;throw error;});
+  return registrationPromise;
  }
  async function init(){
   if(!authorized||initRunning)return;initRunning=true;const current=++version;active=false;paint();
   try{
-   if(!supported()){if(current===version)status('Instala el panel como aplicación para recibir avisos. Tu navegador debe ser compatible con Web Push.');return;}
+   if(!workerSupported()){if(current===version)status('Este navegador no admite aplicaciones web.');return;}
    const reg=await ensureRegistration();
+   if(!supported()){if(current===version)status('Instala el panel como aplicación para recibir avisos. Tu navegador debe ser compatible con Web Push.');return;}
    if(current!==version||!authorized)return;
    try{const conf=await api();if(current===version&&authorized)publicKey=conf?.publicKey||null;}catch{}
    if(current!==version||!authorized)return;
@@ -84,13 +89,22 @@
   }catch(error){if(current===version)status(error.message||'No se pudieron activar las notificaciones.');}
   finally{if(current===version){busy=false;paint();}}
  };
+ function installMessage(message){installStatus.textContent=message;status(message);}
  window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();installEvent=event;paint();});
- window.addEventListener('appinstalled',()=>{installEvent=null;paint();});
- install.onclick=async()=>{
+ window.addEventListener('appinstalled',()=>{installedHere=true;installEvent=null;window.abisDeferredInstall=null;paint();});
+ async function installPanel(){
   if(!authorized)return;
-  if(installEvent){const event=installEvent;installEvent=null;try{await event.prompt();await event.userChoice;}catch{}paint();return;}
-  if(/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1))status('En Safari: toca Compartir, luego Añadir a pantalla de inicio. Abre Abi´ S Admin desde el icono.');
-  else status('Abre el menú de tu navegador y elige Instalar aplicación o Añadir a pantalla de inicio.');
- };
+  if(installEvent){
+   const event=installEvent;installEvent=null;window.abisDeferredInstall=null;
+   try{await event.prompt();const choice=await event.userChoice;if(choice?.outcome==='accepted'){installedHere=true;status('Instalación aceptada. Abre la aplicación desde su icono.');}else installMessage('Puedes instalar el panel más adelante.');}catch{installMessage('Abre el menú del navegador y elige Instalar aplicación o Añadir a pantalla de inicio.');}
+   paint();return;
+  }
+  if(/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1))installMessage('En Safari: toca Compartir y elige Añadir a pantalla de inicio. Abre Abi´ S Admin desde el icono.');
+  else if(/Android/.test(navigator.userAgent))installMessage('Abre el menú ⋮ del navegador y elige Instalar aplicación o Añadir a pantalla de inicio. Si no aparece, prueba con Chrome.');
+  else installMessage('Abre el menú de tu navegador o el icono de instalación de la barra de direcciones y elige Instalar aplicación.');
+ }
+ install.onclick=installPanel;installButton.onclick=installPanel;
+ // La instalación no depende de haber concedido permisos de push.
+ if(workerSupported())ensureRegistration().catch(()=>{});
  if(authorized)init();else paint();
 })();
