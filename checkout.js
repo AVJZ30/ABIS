@@ -54,9 +54,30 @@
  function ugTimeLabel(value){const [hour,minute]=String(value).split(':').map(Number);return (hour%12||12)+':'+String(minute).padStart(2,'0')+(hour<12?' a. m.':' p. m.');}
  function ugSlots(day,now=ugNow()){if(!day||day<now.date)return [];const date=new Date(day+'T12:00:00Z');if(!Number.isFinite(date.getTime())||date.getUTCDay()===0||date.getUTCDay()===6)return [];const slots=[];for(let t=480;t<=780;t+=30){if(day===now.date&&t<=now.minute)continue;slots.push(String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0'));}return slots;}
  function ugDays(now=ugNow()){const base=new Date(now.date+'T12:00:00Z'),days=[];for(let i=0;i<=UG_WINDOW;i++){const d=new Date(base);d.setUTCDate(base.getUTCDate()+i);const day=d.toISOString().slice(0,10);if(ugSlots(day,now).length)days.push(day);}return days;}
- function setUGOptions(select,values,placeholder,format){const prev=select.value;select.replaceChildren(new Option(placeholder,''),...values.map(v=>new Option(format(v),v)));select.value=values.includes(prev)?prev:'';}
- function renderUGSchedule(){const isUG=selectedDelivery()==='ug',picker=el('orderUGSchedule'),day=el('orderUGDate'),hour=el('orderUGTime');picker.hidden=!isUG;day.disabled=!isUG;day.required=isUG;hour.required=isUG;hour.disabled=!isUG||!day.value;if(!isUG){day.value='';hour.value='';return;}setUGOptions(day,ugDays(),'Selecciona un día',v=>ugDayFormat.format(new Date(v+'T12:00:00Z')));renderUGTimes();}
- function renderUGTimes(){const day=el('orderUGDate'),hour=el('orderUGTime');setUGOptions(hour,ugSlots(day.value),'Selecciona una hora',ugTimeLabel);hour.disabled=selectedDelivery()!=='ug'||!day.value;}
+ const ugShortWeekday=new Intl.DateTimeFormat('es-EC',{weekday:'short',timeZone:'UTC'});
+ const ugShortDate=new Intl.DateTimeFormat('es-EC',{day:'numeric',month:'short',timeZone:'UTC'});
+ function ugChip(value,selected,primary,secondary,full,choose){
+  const button=document.createElement('button');button.type='button';button.className='order-ug-chip';button.dataset.value=value;button.setAttribute('aria-pressed',String(selected));button.setAttribute('aria-label',full);
+  const title=document.createElement('span');title.textContent=primary;button.append(title);
+  if(secondary){const subtitle=document.createElement('small');subtitle.textContent=secondary;button.append(subtitle);}
+  button.onclick=()=>{if(submitting||submitted||!dialog.open)return;choose(value);};return button;
+ }
+ function ugMarkSelected(host,value){for(const button of host.querySelectorAll('button'))button.setAttribute('aria-pressed',String(button.dataset.value===value));}
+ function selectUGDay(value){if(!ugDays().includes(value))return;const day=el('orderUGDate'),hour=el('orderUGTime');if(day.value!==value)hour.value='';day.value=value;ugMarkSelected(el('orderUGDays'),value);renderUGTimes();invalidateShare();status();refreshButton();}
+ function selectUGTime(value){if(!ugSlots(el('orderUGDate').value).includes(value))return;el('orderUGTime').value=value;ugMarkSelected(el('orderUGTimes'),value);invalidateShare();status();refreshButton();}
+ function renderUGSchedule(){
+  const isUG=selectedDelivery()==='ug',picker=el('orderUGSchedule'),day=el('orderUGDate'),hour=el('orderUGTime'),host=el('orderUGDays');picker.hidden=!isUG;
+  if(!isUG){day.value='';hour.value='';host.replaceChildren();renderUGTimes();return;}
+  const days=ugDays();if(!days.includes(day.value)){day.value='';hour.value='';}
+  host.replaceChildren(...days.map(value=>{const date=new Date(value+'T12:00:00Z');return ugChip(value,day.value===value,ugShortWeekday.format(date),ugShortDate.format(date),ugDayFormat.format(date),selectUGDay);}));
+  renderUGTimes();
+ }
+ function renderUGTimes(){
+  const day=el('orderUGDate'),hour=el('orderUGTime'),host=el('orderUGTimes'),hint=el('orderUGTimeHint'),slots=selectedDelivery()==='ug'?ugSlots(day.value):[];
+  if(!slots.includes(hour.value))hour.value='';
+  host.hidden=!slots.length;hint.hidden=!!slots.length;hint.textContent=day.value?'No hay horarios disponibles. Selecciona otro día.':'Selecciona un día para ver sus horarios.';
+  host.replaceChildren(...slots.map(value=>ugChip(value,hour.value===value,ugTimeLabel(value),'',ugTimeLabel(value),selectUGTime)));
+ }
  function ugSelection(){if(selectedDelivery()!=='ug')return {date:'',time:''};return {date:el('orderUGDate').value,time:el('orderUGTime').value};}
  function validUG(){const {date,time}=ugSelection();const now=ugNow();return Boolean(date&&time&&ugDays(now).includes(date)&&ugSlots(date,now).includes(time));}
  function ugSummary(data){return data.ugDate&&data.ugTime?ugDayFormat.format(new Date(data.ugDate+'T12:00:00Z'))+' · '+ugTimeLabel(data.ugTime):'';}
@@ -231,7 +252,7 @@
  el('orderProvinceSearch')?.addEventListener('keydown',e=>{if(e.key==='Enter')e.preventDefault();});
  el('orderProvinceMore')?.addEventListener('click',()=>{provinceExpanded=!provinceExpanded;renderProvinces();});
  form.addEventListener('input',e=>{if(e.target===receiptInput||e.target===el('orderProvinceSearch'))return;invalidateShare();status();refreshButton();});
- form.addEventListener('change',e=>{if(e.target.name==='orderDelivery')renderDelivery();if(e.target===el('orderUGDate'))renderUGTimes();if(e.target.name==='orderBank')renderBankDetails();if(e.target!==receiptInput&&e.target!==el('orderProvinceSearch')){invalidateShare();refreshButton();}});
+ form.addEventListener('change',e=>{if(e.target.name==='orderDelivery')renderDelivery();if(e.target.name==='orderBank')renderBankDetails();if(e.target!==receiptInput&&e.target!==el('orderProvinceSearch')){invalidateShare();refreshButton();}});
  form.addEventListener('submit',async e=>{
   e.preventDefault();if(submitted||submitting||preparing||!validateForm())return;
   const original=receiptFile;
