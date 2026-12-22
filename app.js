@@ -128,7 +128,7 @@ $('checkout').addEventListener('click',()=>{
   list.push((i+1)+'. *'+line.p.name+'*\nTalla: '+line.size+'\nColor: '+line.color+'\nCantidad: '+line.qty+'\nPrecio unitario: *'+money(line.p.price)+'*\nSubtotal: *'+money(subtotal)+'*');
  }
  const delivery=['Envío: por confirmar.'];
- const message=['¡Hola, Abi´ S DENIM!','Me gustaría realizar el siguiente pedido:','',list.join('\n\n'),'','*RESUMEN DEL PEDIDO*','Prendas: '+units,'Subtotal de productos: *'+money(total)+'*',...delivery,'','¿Me confirman disponibilidad, costo de envío y medios de pago? ¡Gracias!'].join('\n');
+ const message=['Me gustaría realizar el siguiente pedido:','',list.join('\n\n'),'','*RESUMEN DEL PEDIDO*','Prendas: '+units,'Subtotal de productos: *'+money(total)+'*',...delivery,'','¿Me confirman disponibilidad, costo de envío y medios de pago? ¡Gracias!'].join('\n');
  if(!window.abisShareBag?.(message))window.open(wa(message),'_blank','noopener');
 });
 document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',()=>$(b.dataset.close).close()));
