@@ -50,8 +50,8 @@
  }
  function selectedBank(){return banks.find(b=>b.id===form.querySelector('input[name="orderBank"]:checked')?.value);}
  function releaseReceipt(){receiptVersion++;if(receiptUrl)URL.revokeObjectURL(receiptUrl);receiptUrl='';receiptFile=null;receiptLoading=false;el('orderReceiptPreview').hidden=true;el('orderReceiptPreview').removeAttribute('src');}
- function invalidateShare(){generation++;shareFile=null;shareMessage='';if(shareUrl)URL.revokeObjectURL(shareUrl);shareUrl='';el('orderSharePreview').removeAttribute('src');el('orderSharePanel').hidden=true;el('orderShareStatus').textContent='';}
- function clearCheckout(){generation++;preparing=false;submitted=false;submissionId=null;submissionKey='';releaseReceipt();invalidateShare();form.reset();setFormLocked(false);province='';provinceExpanded=false;orderLines=[];orderSubtotal=0;orderTotal=0;renderProvinces();status();el('orderBankDetails').hidden=true;el('orderBankDetails').replaceChildren();}
+ function invalidateShare(){generation++;shareFile=null;shareMessage='';if(shareUrl)URL.revokeObjectURL(shareUrl);shareUrl='';el('orderSharePreview').removeAttribute('src');el('orderSharePreview').hidden=true;el('orderSharePanel').hidden=true;el('orderShareStatus').textContent='';el('orderShare').disabled=true;el('orderDownload').disabled=true;}
+ function clearCheckout(){generation++;preparing=false;submitted=false;submissionId=null;submissionKey='';releaseReceipt();invalidateShare();form.hidden=false;el('orderCheckoutTitle').textContent='Finalizar compra';el('orderBack').hidden=false;el('orderReceivedCode').textContent='';form.reset();setFormLocked(false);province='';provinceExpanded=false;orderLines=[];orderSubtotal=0;orderTotal=0;renderProvinces();status();el('orderBankDetails').hidden=true;el('orderBankDetails').replaceChildren();}
  function renderItems(){
   const node=el('orderItems');node.replaceChildren();
   orderSubtotal=round(orderLines.reduce((total,x)=>total+x.price*x.qty,0));
@@ -180,7 +180,7 @@
   if(error&&error.code!=='23505')throw Error(['PGRST205','42P01','42501'].includes(error.code)?'El registro de pedidos todavía no está disponible. Contacta a la tienda por WhatsApp y conserva tu comprobante.':(error.code==='P0001'?error.message:'No se pudo guardar el pedido. Revisa tu conexión y vuelve a intentar.'));
  }
  function makeText(data){
-  return ['¡Hola, Abi´ S DENIM!','*Pedido '+data.id+'*','Cliente: '+data.names+' '+data.surnames,'WhatsApp: '+data.phone,'Banco: '+data.bank.name,'Entrega: '+data.delivery,...(data.province?['Provincia: '+data.province]:[]),'',...data.lines.map((x,i)=>(i+1)+'. '+x.name+' | Talla '+x.size+' | '+x.color+' | '+x.qty+' ud. | '+money(round(x.qty*x.price))),'','Subtotal de productos: '+money(data.subtotal),deliverySummary(data),'*Total a depositar: '+money(data.total)+'*','Adjunto el comprobante de transferencia. Pago pendiente de verificación.'].join('\n');
+  return ['¡Hola, Abi´ S DENIM!','*Pedido '+data.id+'*','Cliente: '+data.names+' '+data.surnames,'WhatsApp: '+data.phone,'Banco: '+data.bank.name,'Entrega: '+data.delivery,...(data.province?['Provincia: '+data.province]:[]),'',...data.lines.map((x,i)=>(i+1)+'. '+x.name+' | Talla '+x.size+' | '+x.color+' | '+x.qty+' ud. | '+money(round(x.qty*x.price))),'','Subtotal de productos: '+money(data.subtotal),deliverySummary(data),'*Total a depositar: '+money(data.total)+'*','El comprobante de transferencia se guardó en la página junto con este pedido. Pago pendiente de verificación.'].join('\n');
  }
  receiptInput.addEventListener('change',async()=>{
   invalidateShare();releaseReceipt();status();const file=receiptInput.files?.[0];if(!file){refreshButton();return;}
@@ -208,24 +208,29 @@
    submitted=true;
    status('Pedido '+data.id+' recibido. Tu pago está pendiente de confirmación.');
    shareMessage=makeText(data);
+   form.hidden=true;el('orderCheckoutTitle').textContent='Pedido recibido';el('orderBack').hidden=true;
+   el('orderReceivedCode').textContent=data.id;el('orderSharePanel').hidden=false;el('orderShareStatus').textContent='Preparando comprobante…';
+   dialog.scrollTop=0;
    try{shareFile=await createOrderImage(data,original);}catch{shareFile=original;}
    if(version!==generation||!dialog.open)return;
-   shareUrl=URL.createObjectURL(shareFile);el('orderSharePreview').src=shareUrl;el('orderSharePanel').hidden=false;
-   el('orderSharePanel').scrollIntoView({behavior:'smooth',block:'nearest'});
+   shareUrl=URL.createObjectURL(shareFile);el('orderSharePreview').src=shareUrl;el('orderSharePreview').hidden=false;
+   el('orderShare').disabled=false;el('orderDownload').disabled=false;el('orderShareStatus').textContent='';
+   dialog.scrollTop=0;
    // Retirar las prendas enviadas de la bolsa para impedir una compra duplicada.
    cart=[];save();renderCart();
   }catch(error){if(version===generation)status(error.message||'No se pudo guardar el pedido. Intenta de nuevo.');}
   finally{submitting=false;preparing=false;el('orderBack').disabled=false;el('orderClose').disabled=false;if(!submitted)setFormLocked(false);else refreshButton();}
  });
  dialog.addEventListener('cancel',e=>{if(submitting)e.preventDefault();});
- function downloadImage(){if(!shareFile||!shareUrl)return;const a=document.createElement('a');a.href=shareUrl;a.download=shareFile.name;dialog.append(a);a.click();a.remove();el('orderShareStatus').textContent='Imagen preparada para descargar. Adjunta el archivo a WhatsApp.';}
- el('orderShare').onclick=async()=>{
-  if(!shareFile)return;const canShare=files=>{try{return !!navigator.canShare?.({files});}catch{return false;}};const files=[shareFile];if(receiptFile&&receiptFile!==shareFile&&canShare([shareFile,receiptFile]))files.push(receiptFile);
-  if(navigator.share&&canShare(files)){try{await navigator.share({files,text:shareMessage,title:'Pedido Abi´ S DENIM'});el('orderShareStatus').textContent='Se abrió el menú de compartir. Confirma el envío en WhatsApp.';return;}catch(error){if(error.name==='AbortError'){el('orderShareStatus').textContent='Envío cancelado. Tu comprobante sigue disponible.';return;}}}
-  downloadImage();el('orderShareStatus').textContent='Tu navegador no permite enviar fotografías directamente. Descarga la imagen y pulsa Abrir WhatsApp y adjunta el archivo.';
+ function downloadImage(notify=true){if(!shareFile||!shareUrl)return;const a=document.createElement('a');a.href=shareUrl;a.download=shareFile.name;dialog.append(a);a.click();a.remove();if(notify)el('orderShareStatus').textContent='Comprobante preparado para descargar.';}
+ el('orderShare').onclick=()=>{
+  if(!shareMessage||!shareFile)return;
+  // wa.me abre exclusivamente el chat de la tienda; no admite archivos adjuntos.
+  window.open(wa(shareMessage),'_blank','noopener');
+  downloadImage(false);
+  el('orderShareStatus').textContent='Chat abierto. El comprobante está guardado en tu pedido; puedes adjuntar la imagen descargada en WhatsApp.';
  };
- el('orderDownload').onclick=downloadImage;
- el('orderChat').onclick=()=>{if(shareMessage)window.open(wa(shareMessage),'_blank','noopener');};
+ el('orderDownload').onclick=()=>downloadImage();
  el('buyOnline').onclick=()=>{
   if(!initialized||!cart.length)return;clearCheckout();orderLines=getLines();if(!orderLines.length)return;
   renderItems();renderBanks();renderBankDetails();renderDelivery();refreshButton();el('bag').close();dialog.showModal();dialog.scrollTop=0;
