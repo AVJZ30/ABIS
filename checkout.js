@@ -120,16 +120,16 @@
    let chunk='';for(const ch of word){if(chunk&&ctx.measureText(chunk+ch).width>width){rows.push(chunk);chunk='';}chunk+=ch;}line=chunk;
   }if(line)rows.push(line);return rows.length?rows:[''];}
  async function createOrderImage(data,original){
-  const receipt=await decodePhoto(original);const [rw,rh]=imageSize(receipt);if(!rw||!rh){receipt.close?.();throw Error('Comprobante inválido.');}
+  const receipt=original?await decodePhoto(original):null;const [rw,rh]=receipt?imageSize(receipt):[0,0];if(original&&(!rw||!rh)){receipt?.close?.();throw Error('Comprobante inválido.');}
   const W=1000,margin=46,content=W-margin*2;
   const thumbs=await Promise.all(data.lines.map((x,i)=>i<16?fetchProductImage(x.image):null));
   const canvas=document.createElement('canvas');canvas.width=W;const ctx=canvas.getContext('2d');
-  if(!ctx){receipt.close?.();thumbs.forEach(x=>x?.close?.());throw Error('El navegador no puede generar imágenes.');}
+  if(!ctx){receipt?.close?.();thumbs.forEach(x=>x?.close?.());throw Error('El navegador no puede generar imágenes.');}
   const operations=[];let y=46;
   function text(value,font='26px Arial',color='#292723',x=margin,max=content,lineHeight=35){ctx.font=font;const lines=wrapText(ctx,value,max);for(const line of lines){const py=y;operations.push(c=>{c.font=font;c.fillStyle=color;c.textBaseline='top';c.fillText(line,x,py);});y+=lineHeight;}}
   function divider(){const py=y;y+=23;operations.push(c=>{c.strokeStyle='#d9d1c6';c.lineWidth=2;c.beginPath();c.moveTo(margin,py);c.lineTo(W-margin,py);c.stroke();});}
-  text('Abi´ S DENIM','bold 46px Georgia','#30251d',margin,content,58);text('PEDIDO '+data.id,'bold 28px Arial','#73503f');text('Pago pendiente de verificación','bold 25px Arial','#9a5428');y+=12;divider();
-  text('DATOS DE COMPRA','bold 27px Arial');text(data.names+' '+data.surnames);text('Cédula: '+data.idNumber);text('WhatsApp: '+data.phone);text('Banco: '+data.bank.name);text('Entrega: '+data.delivery);if(data.province)text('Provincia: '+data.province);y+=12;divider();
+  text('Abi´ S DENIM','bold 46px Georgia','#30251d',margin,content,58);text(original?'PEDIDO '+data.id:'SOLICITUD DE PEDIDO','bold 28px Arial','#73503f');text(original?'Pago pendiente de verificación':'Disponibilidad y envío por confirmar','bold 25px Arial','#9a5428');y+=12;divider();
+  if(original){text('DATOS DE COMPRA','bold 27px Arial');text(data.names+' '+data.surnames);text('Cédula: '+data.idNumber);text('WhatsApp: '+data.phone);text('Banco: '+data.bank.name);text('Entrega: '+data.delivery);if(data.province)text('Provincia: '+data.province);y+=12;divider();}
   text('PRENDAS','bold 30px Arial');y+=8;
   for(const [i,row] of data.lines.entries()){
    const top=y,thumb=thumbs[i],x=thumb?margin+130:margin,max=W-margin-x;
@@ -140,15 +140,17 @@
    y=Math.max(y,top+(thumb?136:100))+12;divider();
   }
   text('Subtotal de productos: '+money(data.subtotal),'26px Arial','#292723');
-  text(deliverySummary(data),'24px Arial','#554d45',margin,content,33);
-  text('TOTAL A DEPOSITAR: '+money(data.total),'bold 34px Arial','#292723',margin,content,44);y+=16;divider();text('COMPROBANTE DE TRANSFERENCIA','bold 28px Arial');y+=10;
-  const factor=Math.min(content/rw,2200/rh),pw=rw*factor,ph=rh*factor,receiptTop=y;
-  operations.push(c=>{c.fillStyle='#f4f0eb';c.fillRect(margin,receiptTop,content,ph);c.drawImage(receipt,margin+(content-pw)/2,receiptTop,pw,ph);});
-  y+=ph+margin;
-  if(y>22000){receipt.close?.();thumbs.forEach(x=>x?.close?.());throw Error('El pedido es demasiado grande para una sola imagen. Contacta a la tienda por WhatsApp.');}
+  if(original){
+   text(deliverySummary(data),'24px Arial','#554d45',margin,content,33);
+   text('TOTAL A DEPOSITAR: '+money(data.total),'bold 34px Arial','#292723',margin,content,44);y+=16;divider();text('COMPROBANTE DE TRANSFERENCIA','bold 28px Arial');y+=10;
+   const factor=Math.min(content/rw,2200/rh),pw=rw*factor,ph=rh*factor,receiptTop=y;
+   operations.push(c=>{c.fillStyle='#f4f0eb';c.fillRect(margin,receiptTop,content,ph);c.drawImage(receipt,margin+(content-pw)/2,receiptTop,pw,ph);});y+=ph;
+  }else{text('Entrega: por coordinar','24px Arial','#554d45',margin,content,33);}
+  y+=margin;
+  if(y>22000){receipt?.close?.();thumbs.forEach(x=>x?.close?.());throw Error('El pedido es demasiado grande para una sola imagen. Contacta a la tienda por WhatsApp.');}
   canvas.height=Math.ceil(y);ctx.fillStyle='#fffdf9';ctx.fillRect(0,0,W,canvas.height);
-  try{operations.forEach(draw=>draw(ctx));const blob=await canvasBlob(canvas);return new File([blob],'Pedido-'+data.id+'.jpg',{type:'image/jpeg'});}
-  finally{receipt.close?.();thumbs.forEach(x=>x?.close?.());canvas.width=1;canvas.height=1;}
+  try{operations.forEach(draw=>draw(ctx));const blob=await canvasBlob(canvas);return new File([blob],(original?'Pedido-'+data.id:'Pedido-ABIS')+'.jpg',{type:'image/jpeg'});}
+  finally{receipt?.close?.();thumbs.forEach(x=>x?.close?.());canvas.width=1;canvas.height=1;}
  }
  function deliverySummary(data){return data.method==='servientrega'?'Envío Servientrega: '+money(data.fee):data.method==='ug'?'Entrega: Gratis':'Envío inDrive: Por coordinar según ubicación en Guayaquil (no incluido).';}
  async function receiptForOrder(original){
@@ -223,12 +225,37 @@
  });
  dialog.addEventListener('cancel',e=>{if(submitting)e.preventDefault();});
  function downloadImage(notify=true){if(!shareFile||!shareUrl)return;const a=document.createElement('a');a.href=shareUrl;a.download=shareFile.name;dialog.append(a);a.click();a.remove();if(notify)el('orderShareStatus').textContent='Comprobante preparado para descargar.';}
- el('orderShare').onclick=()=>{
+ function canShareFiles(files){try{return typeof navigator.share==='function'&&!!navigator.canShare?.({files});}catch{return false;}}
+ el('orderShare').onclick=async()=>{
   if(!shareMessage||!shareFile)return;
-  // wa.me abre exclusivamente el chat de la tienda; no admite archivos adjuntos.
-  window.open(wa(shareMessage),'_blank','noopener');
-  downloadImage(false);
-  el('orderShareStatus').textContent='Chat abierto. El comprobante está guardado en tu pedido; puedes adjuntar la imagen descargada en WhatsApp.';
+  const files=[shareFile];
+  if(receiptFile&&receiptFile!==shareFile&&canShareFiles([shareFile,receiptFile]))files.push(receiptFile);
+  if(canShareFiles(files)){
+   try{await navigator.share({files,text:shareMessage,title:'Pedido Abi´ S DENIM'});el('orderShareStatus').textContent='Confirma el envío en WhatsApp.';return;}
+   catch(error){if(error.name==='AbortError'){el('orderShareStatus').textContent='Envío cancelado. Tu comprobante sigue disponible.';return;}}
+  }
+  // Los enlaces wa.me admiten texto, pero no archivos adjuntos.
+  downloadImage(false);window.open(wa(shareMessage),'_blank','noopener');
+  el('orderShareStatus').textContent='Tu navegador no admite compartir imágenes directamente. Adjunta en WhatsApp el archivo descargado.';
+ };
+ let bagImage=null,bagSignature='',bagPreparing=false,bagGeneration=0,bagRequested=false,bagShareFailed=false;
+ window.abisPrepareBagShare=()=>{
+  const lines=getLines(),key=signature(lines);if(key===bagSignature&&(bagImage||bagPreparing))return;
+  bagSignature=key;bagImage=null;bagRequested=false;bagShareFailed=false;const version=++bagGeneration;bagPreparing=!!lines.length;
+  if(el('bagShareStatus'))el('bagShareStatus').textContent='';
+  if(!lines.length)return;
+  const subtotal=round(lines.reduce((sum,row)=>sum+row.price*row.qty,0));
+  createOrderImage({lines,subtotal,total:subtotal},null).then(file=>{if(version!==bagGeneration)return;bagImage=file;bagPreparing=false;if(el('bagShareStatus'))el('bagShareStatus').textContent=bagRequested?'Imagen preparada. Pulsa Enviar pedido por WhatsApp.':'';}).catch(()=>{if(version!==bagGeneration)return;bagPreparing=false;});
+ };
+ window.abisShareBag=message=>{
+  const note=el('bagShareStatus');
+  if(signature(getLines())!==bagSignature)window.abisPrepareBagShare();
+  if(bagPreparing){bagRequested=true;if(note)note.textContent='Preparando la imagen de tu pedido. En un momento podrás enviarlo.';return true;}
+  if(bagImage&&!bagShareFailed&&canShareFiles([bagImage])){
+   navigator.share({files:[bagImage],text:message,title:'Pedido Abi´ S DENIM'}).then(()=>{if(note)note.textContent='Confirma el envío en WhatsApp.';}).catch(error=>{if(error.name!=='AbortError')bagShareFailed=true;if(note)note.textContent=error.name==='AbortError'?'Envío cancelado.':'Pulsa nuevamente para abrir el chat y descargar la imagen.';});return true;
+  }
+  if(bagImage){const url=URL.createObjectURL(bagImage),link=document.createElement('a');link.href=url;link.download=bagImage.name;el('bag').append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),15000);if(note)note.textContent='Adjunta en WhatsApp la imagen descargada.';}
+  window.open(wa(message),'_blank','noopener');return true;
  };
  el('orderDownload').onclick=()=>downloadImage();
  el('buyOnline').onclick=()=>{
