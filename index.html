@@ -48,7 +48,7 @@
   </section>
 </main>
 <footer class="footer section-wrap"><div class="footer-main"><div><a class="logo" href="#inicio" aria-label="Abi´ S DENIM, inicio">Abi´ S<span>DENIM</span></a><p>Blusas &amp; jeans.</p></div><div class="footer-column" id="footerCategories"><h3>Explorar</h3><a href="#coleccion" data-filter="Blusas">Blusas</a><a href="#coleccion" data-filter="Jeans">Jeans</a></div><div class="footer-column"><h3>Síguenos</h3><a href="https://www.instagram.com/abis.1925?igsh=MW10OGY4eHN1MnVreA%3D%3D&amp;utm_source=qr" target="_blank" rel="noopener">Instagram</a><a href="https://www.tiktok.com/@abis.1925?_r=1&amp;_t=ZS-95Yme4LcXah" target="_blank" rel="noopener">TikTok</a><a href="https://chat.whatsapp.com/IivouF03MqBKcHaU1ZRCPV?mode=gi_t" target="_blank" rel="noopener">Grupo de WhatsApp</a></div><div class="footer-column"><h3>Contacto</h3><a href="#envios">Envíos</a><a href="https://wa.me/593999159801" target="_blank" rel="noopener">+593 99 915 9801</a></div></div><div class="footer-bottom"><span>© 2026 Abi´ S DENIM</span></div></footer>
-<dialog id="bag" class="drawer" aria-labelledby="bagTitle"><div class="drawer-header"><h2 id="bagTitle">Mi bolsa</h2><button class="icon-button close-button" data-close="bag" aria-label="Cerrar bolsa">×</button></div><div id="bagItems" class="bag-items"></div><div class="drawer-footer"><p id="bagTotal"></p><div class="bag-checkout-actions"><button class="button primary" id="buyOnline" disabled>Realizar compra por la página</button><button class="button outline" id="checkout" disabled>Enviar pedido por WhatsApp</button></div></div></dialog>
+<dialog id="bag" class="drawer" aria-labelledby="bagTitle"><div class="drawer-header"><h2 id="bagTitle">Mi bolsa</h2><button class="icon-button close-button" data-close="bag" aria-label="Cerrar bolsa">×</button></div><div id="bagItems" class="bag-items"></div><div class="drawer-footer"><p id="bagTotal"></p><div class="bag-checkout-actions"><button class="button primary" id="buyOnline" disabled>Realizar compra por la página</button><button class="button outline" id="checkout" disabled>Enviar pedido por WhatsApp</button><p id="bagShareStatus" class="order-note" role="status"></p></div></div></dialog>
 
 <dialog id="orderCheckout" class="order-checkout" aria-labelledby="orderCheckoutTitle">
  <header class="order-header"><button type="button" id="orderBack" class="order-back">Volver a mi bolsa</button><button type="button" id="orderClose" class="icon-button" aria-label="Cerrar compra">×</button></header>
@@ -59,7 +59,7 @@
  <p class="order-note">Tu comprobante ya está guardado. Te contactaremos cuando se confirme el pago.</p>
  <div class="order-share-actions"><button id="orderShare" class="button primary order-action" type="button" disabled>Enviar comprobante al WhatsApp</button><button id="orderDownload" class="button outline order-action" type="button" disabled>Descargar comprobante con el pedido</button></div>
  <p id="orderShareStatus" class="order-status" role="status">Preparando comprobante…</p>
- <p class="order-note">WhatsApp abrirá directamente el chat de Abi´ S DENIM con tu pedido. Si deseas enviar la fotografía también por el chat, adjunta el archivo descargado.</p>
+ <p class="order-note">Selecciona WhatsApp para compartir la imagen del pedido, el comprobante y el mensaje. Si tu navegador no admite compartir archivos, descarga la imagen y adjúntala en el chat.</p>
  <img id="orderSharePreview" alt="Resumen de pedido con fotografía del comprobante" hidden>
  </section>
  <form id="orderForm">
@@ -88,7 +88,7 @@
 <dialog id="productDetail" class="product-detail purchase-detail" aria-labelledby="detailTitle"><button class="icon-button close-button" data-close="productDetail" aria-label="Cerrar detalle" autofocus>×</button><div class="detail-gallery"><div class="detail-viewer"><img id="detailImage" alt="" decoding="async"></div><div id="detailThumbnails" class="quick-thumbs" role="group" aria-label="Fotos del producto" hidden></div></div><div class="detail-content"><h2 id="detailTitle"></h2><p id="detailPrice"></p><p id="detailDescription" class="product-description" hidden></p><div id="detailOptions"></div></div></dialog>
 <button class="mobile-bag" id="openMobileBag" type="button" aria-label="Abrir bolsa de compras"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16l1 13H3L4 8Z M8 8V6a4 4 0 0 1 8 0v2"/></svg><span>Mi bolsa</span><span id="mobileCartCount" class="mobile-bag-count">0</span></button>
 <div class="toast" id="toast" role="status"></div>
-<script defer src="fondos/lista.js"></script><script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1"></script><script defer src="supabase-config.js"></script><script defer src="catalog.js"></script><script defer src="payment-config.js"></script><script defer src="app.js"></script><script defer src="checkout.js?v=4"></script>
+<script defer src="fondos/lista.js"></script><script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1"></script><script defer src="supabase-config.js"></script><script defer src="catalog.js"></script><script defer src="payment-config.js"></script><script defer src="app.js?v=2"></script><script defer src="checkout.js?v=5"></script>
 </body></html>
 
 
