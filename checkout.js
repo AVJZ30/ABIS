@@ -4,7 +4,10 @@
  const dialog=el('orderCheckout'),form=el('orderForm'),receiptInput=el('orderReceipt');
  const banks=(window.ABIS_PAYMENT_BANKS||[]).filter(b=>b&&b.id&&b.name&&b.holder&&b.account);
  const deliveryLabels={servientrega:'Servientrega',indrive:'inDrive (Guayaquil)',ug:'Entrega presencial en la UG'};
- let orderLines=[],orderTotal=0,receiptFile=null,receiptUrl='',shareFile=null,shareUrl='',shareMessage='',generation=0,receiptVersion=0,preparing=false,receiptLoading=false;
+ const SHIPPING_FEE=6.90,PROVINCE_PAGE=6;
+ const PROVINCES=['Azuay','Bolívar','Cañar','Carchi','Chimborazo','Cotopaxi','El Oro','Esmeraldas','Galápagos','Guayas','Imbabura','Loja','Los Ríos','Manabí','Morona Santiago','Napo','Orellana','Pastaza','Pichincha','Santa Elena','Santo Domingo de los Tsáchilas','Sucumbíos','Tungurahua','Zamora Chinchipe'];
+ let province='',provinceExpanded=false;
+ let orderLines=[],orderSubtotal=0,orderTotal=0,receiptFile=null,receiptUrl='',shareFile=null,shareUrl='',shareMessage='',generation=0,receiptVersion=0,preparing=false,receiptLoading=false;
  const status=(message='')=>el('orderStatus').textContent=message;
  function getLines(){
   const groups=new Map();
@@ -19,26 +22,55 @@
  function signature(lines){return JSON.stringify(lines.map(({id,size,color,price,qty})=>[id,size,color,price,qty]));}
  function round(n){return Math.round(n*100)/100;}
  function selectedDelivery(){return form.querySelector('input[name="orderDelivery"]:checked')?.value||'';}
+ function deliveryFee(method=selectedDelivery()){return method==='servientrega'?SHIPPING_FEE:0;}
+ function updateTotals(){
+  orderTotal=round(orderSubtotal+deliveryFee());
+  el('orderSubtotal').textContent=money(orderSubtotal);
+  el('orderTotal').textContent=money(orderTotal);
+  if(el('orderDepositAmount'))el('orderDepositAmount').textContent=money(orderTotal);
+ }
+ function normalizeProvince(value){return String(value).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();}
+ function renderProvinces(){
+  if(!el('orderProvincePicker'))return;
+  const input=el('orderProvinceSearch'),query=normalizeProvince(input.value);
+  const filtered=PROVINCES.filter(name=>normalizeProvince(name).includes(query));
+  const list=el('orderProvinceList');list.replaceChildren();
+  const shown=query||provinceExpanded?filtered:filtered.slice(0,PROVINCE_PAGE);
+  for(const name of shown){
+   const button=document.createElement('button');button.type='button';button.textContent=name;button.className='order-province-choice';
+   button.setAttribute('aria-pressed',String(province===name));
+   button.onclick=()=>{province=name;invalidateShare();status();renderProvinces();refreshButton();[...list.children].find(x=>x.textContent===name)?.focus();};
+   list.append(button);
+  }
+  el('orderProvinceSelected').textContent=province?'Provincia seleccionada: '+province:'Selecciona una provincia.';
+  el('orderProvinceSelected').classList.toggle('has-selection',Boolean(province));
+  el('orderProvinceEmpty').hidden=filtered.length!==0;
+  const more=el('orderProvinceMore');more.hidden=Boolean(query)||filtered.length<=PROVINCE_PAGE;
+  more.textContent=provinceExpanded?'Mostrar menos':'Mostrar más';more.setAttribute('aria-expanded',String(provinceExpanded));
+ }
  function selectedBank(){return banks.find(b=>b.id===form.querySelector('input[name="orderBank"]:checked')?.value);}
  function releaseReceipt(){receiptVersion++;if(receiptUrl)URL.revokeObjectURL(receiptUrl);receiptUrl='';receiptFile=null;receiptLoading=false;el('orderReceiptPreview').hidden=true;el('orderReceiptPreview').removeAttribute('src');}
  function invalidateShare(){generation++;shareFile=null;shareMessage='';if(shareUrl)URL.revokeObjectURL(shareUrl);shareUrl='';el('orderSharePreview').removeAttribute('src');el('orderSharePanel').hidden=true;el('orderShareStatus').textContent='';}
- function clearCheckout(){generation++;preparing=false;releaseReceipt();invalidateShare();form.reset();orderLines=[];orderTotal=0;status();el('orderBankDetails').hidden=true;el('orderBankDetails').replaceChildren();}
+ function clearCheckout(){generation++;preparing=false;releaseReceipt();invalidateShare();form.reset();province='';provinceExpanded=false;orderLines=[];orderSubtotal=0;orderTotal=0;renderProvinces();status();el('orderBankDetails').hidden=true;el('orderBankDetails').replaceChildren();}
  function renderItems(){
   const node=el('orderItems');node.replaceChildren();
-  orderTotal=round(orderLines.reduce((total,x)=>total+x.price*x.qty,0));
+  orderSubtotal=round(orderLines.reduce((total,x)=>total+x.price*x.qty,0));
   for(const x of orderLines){
    const item=document.createElement('div');item.className='order-item';
    const img=document.createElement('img');img.src=x.image;img.alt=x.name;img.loading='lazy';
    const info=document.createElement('div'),title=document.createElement('strong'),details=document.createElement('small');title.textContent=x.name;details.textContent='Talla '+x.size+' · '+x.color+' · Cantidad: '+x.qty;info.append(title,details);
    const price=document.createElement('strong');price.textContent=money(round(x.price*x.qty));item.append(img,info,price);node.append(item);
   }
-  el('orderSubtotal').textContent=money(orderTotal);el('orderTotal').textContent=money(orderTotal);
+  updateTotals();
  }
  function renderDelivery(){
   const delivery=selectedDelivery();
-  el('orderDeliveryCost').textContent=delivery==='ug'?'Gratis':delivery==='servientrega'||delivery==='indrive'?'Por coordinar':'Selecciona entrega';
+  el('orderDeliveryCost').textContent=delivery==='ug'?'Gratis':delivery==='servientrega'?money(SHIPPING_FEE):delivery==='indrive'?'Por coordinar':'Selecciona entrega';
   el('orderUGNote').hidden=delivery!=='ug';
-  el('orderDeliveryNote').textContent=delivery==='indrive'?'El costo del motorizado depende de tu sector de Guayaquil. Se coordina después y no se suma al depósito.':delivery==='servientrega'?'El envío por Servientrega se confirma por separado. No se suma al depósito.':delivery==='ug'?'No se añade ningún costo de entrega.':'Elige una entrega. Solo debes depositar el total de las prendas.';
+  if(el('orderProvincePicker'))el('orderProvincePicker').hidden=delivery!=='servientrega';
+  if(delivery==='servientrega')renderProvinces();
+  el('orderDeliveryNote').textContent=delivery==='indrive'?'Costo según tu ubicación dentro de Guayaquil. Se coordina después y no se suma al depósito.':delivery==='servientrega'?'El envío a otra provincia cuesta '+money(SHIPPING_FEE)+' y está incluido en el total a depositar.':delivery==='ug'?'Entrega gratis.':'Selecciona una modalidad de entrega para calcular el total.';
+  updateTotals();
  }
  function renderBanks(){
   const host=el('orderBankOptions');host.replaceChildren();el('orderBankUnavailable').hidden=banks.length>0;
@@ -60,11 +92,12 @@
    if(!value)continue;const row=document.createElement('div');row.className='bank-data';const part=document.createElement('div'),caption=document.createElement('small'),strong=document.createElement('strong');caption.textContent=label;strong.textContent=value;part.append(caption,strong);const copy=document.createElement('button');copy.type='button';copy.textContent='Copiar';copy.setAttribute('aria-label','Copiar '+label);copy.onclick=()=>copyValue(value,copy);row.append(part,copy);host.append(row);
   }
  }
- function refreshButton(){el('orderPrepare').disabled=preparing||receiptLoading||!receiptFile||!banks.length||!selectedBank()||!selectedDelivery()||!orderLines.length;}
+ function refreshButton(){el('orderPrepare').disabled=preparing||receiptLoading||!receiptFile||!banks.length||!selectedBank()||!selectedDelivery()||(selectedDelivery()==='servientrega'&&!province)||!orderLines.length;}
  function validateForm(){
   if(!form.reportValidity()){status('Completa los campos obligatorios.');return false;}
   if(!/^\d{10}$/.test(el('orderIdNumber').value.trim())){status('Ingresa una cédula de 10 dígitos.');return false;}
   const phone=el('orderPhone').value.replace(/\D/g,'');if(phone.length<9||phone.length>15){status('Ingresa un número de WhatsApp válido.');return false;}
+  if(selectedDelivery()==='servientrega'&&!PROVINCES.includes(province)){status('Selecciona la provincia de destino.');return false;}
   if(!receiptFile||!selectedBank()||!selectedDelivery()){status('Selecciona la cuenta, la entrega y el comprobante.');return false;}
   if(!el('orderNames').value.trim()||!el('orderSurnames').value.trim()){status('Ingresa tus nombres y apellidos.');return false;}
   if(signature(getLines())!==signature(orderLines)){status('El carrito cambió. Revisa el nuevo total antes de continuar.');return false;}
@@ -96,7 +129,7 @@
   function text(value,font='26px Arial',color='#292723',x=margin,max=content,lineHeight=35){ctx.font=font;const lines=wrapText(ctx,value,max);for(const line of lines){const py=y;operations.push(c=>{c.font=font;c.fillStyle=color;c.textBaseline='top';c.fillText(line,x,py);});y+=lineHeight;}}
   function divider(){const py=y;y+=23;operations.push(c=>{c.strokeStyle='#d9d1c6';c.lineWidth=2;c.beginPath();c.moveTo(margin,py);c.lineTo(W-margin,py);c.stroke();});}
   text('Abi´ S DENIM','bold 46px Georgia','#30251d',margin,content,58);text('PEDIDO '+data.id,'bold 28px Arial','#73503f');text('Pago pendiente de verificación','bold 25px Arial','#9a5428');y+=12;divider();
-  text('DATOS DE COMPRA','bold 27px Arial');text(data.names+' '+data.surnames);text('Cédula: '+data.idNumber);text('WhatsApp: '+data.phone);text('Banco: '+data.bank.name);text('Entrega: '+data.delivery);y+=12;divider();
+  text('DATOS DE COMPRA','bold 27px Arial');text(data.names+' '+data.surnames);text('Cédula: '+data.idNumber);text('WhatsApp: '+data.phone);text('Banco: '+data.bank.name);text('Entrega: '+data.delivery);if(data.province)text('Provincia: '+data.province);y+=12;divider();
   text('PRENDAS','bold 30px Arial');y+=8;
   for(const [i,row] of data.lines.entries()){
    const top=y,thumb=thumbs[i],x=thumb?margin+130:margin,max=W-margin-x;
@@ -106,8 +139,9 @@
    text('Cantidad: '+row.qty+' × '+money(row.price)+' = '+money(round(row.qty*row.price)),'bold 25px Arial','#292723',x,max,34);
    y=Math.max(y,top+(thumb?136:100))+12;divider();
   }
-  text('TOTAL DE PRODUCTOS: '+money(data.total),'bold 34px Arial','#292723',margin,content,44);
-  text(data.delivery==='Entrega presencial en la UG'?'Entrega gratis.':'Envío por coordinar; no incluido en el depósito.','24px Arial','#554d45',margin,content,33);y+=16;divider();text('COMPROBANTE DE TRANSFERENCIA','bold 28px Arial');y+=10;
+  text('Subtotal de productos: '+money(data.subtotal),'26px Arial','#292723');
+  text(deliverySummary(data),'24px Arial','#554d45',margin,content,33);
+  text('TOTAL A DEPOSITAR: '+money(data.total),'bold 34px Arial','#292723',margin,content,44);y+=16;divider();text('COMPROBANTE DE TRANSFERENCIA','bold 28px Arial');y+=10;
   const factor=Math.min(content/rw,2200/rh),pw=rw*factor,ph=rh*factor,receiptTop=y;
   operations.push(c=>{c.fillStyle='#f4f0eb';c.fillRect(margin,receiptTop,content,ph);c.drawImage(receipt,margin+(content-pw)/2,receiptTop,pw,ph);});
   y+=ph+margin;
@@ -116,8 +150,9 @@
   try{operations.forEach(draw=>draw(ctx));const blob=await canvasBlob(canvas);return new File([blob],'Pedido-'+data.id+'.jpg',{type:'image/jpeg'});}
   finally{receipt.close?.();thumbs.forEach(x=>x?.close?.());canvas.width=1;canvas.height=1;}
  }
+ function deliverySummary(data){return data.method==='servientrega'?'Envío Servientrega: '+money(data.fee):data.method==='ug'?'Entrega: Gratis':'Envío inDrive: Por coordinar según ubicación en Guayaquil (no incluido).';}
  function makeText(data){
-  return ['¡Hola, Abi´ S DENIM!','*Pedido '+data.id+'*','Cliente: '+data.names+' '+data.surnames,'WhatsApp: '+data.phone,'Banco: '+data.bank.name,'Entrega: '+data.delivery,'',...data.lines.map((x,i)=>(i+1)+'. '+x.name+' | Talla '+x.size+' | '+x.color+' | '+x.qty+' ud. | '+money(round(x.qty*x.price))),'','*Total de productos: '+money(data.total)+'*',data.delivery==='Entrega presencial en la UG'?'Entrega gratis.':'Costo de envío por coordinar.','Adjunto el comprobante de transferencia. Pago pendiente de verificación.'].join('\n');
+  return ['¡Hola, Abi´ S DENIM!','*Pedido '+data.id+'*','Cliente: '+data.names+' '+data.surnames,'WhatsApp: '+data.phone,'Banco: '+data.bank.name,'Entrega: '+data.delivery,...(data.province?['Provincia: '+data.province]:[]),'',...data.lines.map((x,i)=>(i+1)+'. '+x.name+' | Talla '+x.size+' | '+x.color+' | '+x.qty+' ud. | '+money(round(x.qty*x.price))),'','Subtotal de productos: '+money(data.subtotal),deliverySummary(data),'*Total a depositar: '+money(data.total)+'*','Adjunto el comprobante de transferencia. Pago pendiente de verificación.'].join('\n');
  }
  receiptInput.addEventListener('change',async()=>{
   invalidateShare();releaseReceipt();status();const file=receiptInput.files?.[0];if(!file){refreshButton();return;}
@@ -127,11 +162,14 @@
   catch(error){if(version===receiptVersion){receiptInput.value='';status(error.message||'No se pudo abrir la foto.');}}
   finally{if(version===receiptVersion){receiptLoading=false;refreshButton();}}
  });
- form.addEventListener('input',e=>{if(e.target===receiptInput)return;invalidateShare();status();refreshButton();});
- form.addEventListener('change',e=>{if(e.target.name==='orderDelivery')renderDelivery();if(e.target.name==='orderBank')renderBankDetails();if(e.target!==receiptInput){invalidateShare();refreshButton();}});
+ el('orderProvinceSearch')?.addEventListener('input',()=>{renderProvinces();});
+ el('orderProvinceSearch')?.addEventListener('keydown',e=>{if(e.key==='Enter')e.preventDefault();});
+ el('orderProvinceMore')?.addEventListener('click',()=>{provinceExpanded=!provinceExpanded;renderProvinces();});
+ form.addEventListener('input',e=>{if(e.target===receiptInput||e.target===el('orderProvinceSearch'))return;invalidateShare();status();refreshButton();});
+ form.addEventListener('change',e=>{if(e.target.name==='orderDelivery')renderDelivery();if(e.target.name==='orderBank')renderBankDetails();if(e.target!==receiptInput&&e.target!==el('orderProvinceSearch')){invalidateShare();refreshButton();}});
  form.addEventListener('submit',async e=>{
   e.preventDefault();if(preparing||!validateForm())return;invalidateShare();const version=generation;preparing=true;refreshButton();status('Preparando la imagen del pedido…');
-  const data={id:'ABI-'+Date.now().toString(36).toUpperCase()+'-'+Math.random().toString(36).slice(2,5).toUpperCase(),names:el('orderNames').value.trim(),surnames:el('orderSurnames').value.trim(),idNumber:el('orderIdNumber').value.trim(),phone:el('orderPhone').value.trim(),delivery:deliveryLabels[selectedDelivery()],bank:selectedBank(),lines:orderLines.map(x=>({...x})),total:orderTotal};
+  const data={id:'ABI-'+Date.now().toString(36).toUpperCase()+'-'+Math.random().toString(36).slice(2,5).toUpperCase(),names:el('orderNames').value.trim(),surnames:el('orderSurnames').value.trim(),idNumber:el('orderIdNumber').value.trim(),phone:el('orderPhone').value.trim(),delivery:deliveryLabels[selectedDelivery()],method:selectedDelivery(),province:selectedDelivery()==='servientrega'?province:'',fee:deliveryFee(),bank:selectedBank(),lines:orderLines.map(x=>({...x})),subtotal:orderSubtotal,total:orderTotal};
   try{const file=await createOrderImage(data,receiptFile);if(version!==generation||!dialog.open)return;shareFile=file;shareMessage=makeText(data);shareUrl=URL.createObjectURL(file);el('orderSharePreview').src=shareUrl;el('orderSharePanel').hidden=false;status('Comprobante listo. Envíalo por WhatsApp.');el('orderSharePanel').scrollIntoView({behavior:'smooth',block:'nearest'});}
   catch(error){if(version===generation)status(error.message||'No se pudo preparar el comprobante.');}
   finally{preparing=false;refreshButton();}
