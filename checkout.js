@@ -48,6 +48,18 @@
   const more=el('orderProvinceMore');more.hidden=Boolean(query)||filtered.length<=PROVINCE_PAGE;
   more.textContent=provinceExpanded?'Mostrar menos':'Mostrar más';more.setAttribute('aria-expanded',String(provinceExpanded));
  }
+ const UG_TZ='America/Guayaquil',UG_WINDOW=14;
+ const ugDayFormat=new Intl.DateTimeFormat('es-EC',{weekday:'long',day:'numeric',month:'long',timeZone:'UTC'});
+ function ugNow(now=new Date()){const p=new Intl.DateTimeFormat('en-CA',{timeZone:UG_TZ,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(now);const n=k=>p.find(x=>x.type===k).value;return {date:n('year')+'-'+n('month')+'-'+n('day'),minute:Number(n('hour'))*60+Number(n('minute'))};}
+ function ugTimeLabel(value){const [hour,minute]=String(value).split(':').map(Number);return (hour%12||12)+':'+String(minute).padStart(2,'0')+(hour<12?' a. m.':' p. m.');}
+ function ugSlots(day,now=ugNow()){if(!day||day<now.date)return [];const date=new Date(day+'T12:00:00Z');if(!Number.isFinite(date.getTime())||date.getUTCDay()===0||date.getUTCDay()===6)return [];const slots=[];for(let t=480;t<=780;t+=30){if(day===now.date&&t<=now.minute)continue;slots.push(String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0'));}return slots;}
+ function ugDays(now=ugNow()){const base=new Date(now.date+'T12:00:00Z'),days=[];for(let i=0;i<=UG_WINDOW;i++){const d=new Date(base);d.setUTCDate(base.getUTCDate()+i);const day=d.toISOString().slice(0,10);if(ugSlots(day,now).length)days.push(day);}return days;}
+ function setUGOptions(select,values,placeholder,format){const prev=select.value;select.replaceChildren(new Option(placeholder,''),...values.map(v=>new Option(format(v),v)));select.value=values.includes(prev)?prev:'';}
+ function renderUGSchedule(){const isUG=selectedDelivery()==='ug',picker=el('orderUGSchedule'),day=el('orderUGDate'),hour=el('orderUGTime');picker.hidden=!isUG;day.disabled=!isUG;day.required=isUG;hour.required=isUG;hour.disabled=!isUG||!day.value;if(!isUG){day.value='';hour.value='';return;}setUGOptions(day,ugDays(),'Selecciona un día',v=>ugDayFormat.format(new Date(v+'T12:00:00Z')));renderUGTimes();}
+ function renderUGTimes(){const day=el('orderUGDate'),hour=el('orderUGTime');setUGOptions(hour,ugSlots(day.value),'Selecciona una hora',ugTimeLabel);hour.disabled=selectedDelivery()!=='ug'||!day.value;}
+ function ugSelection(){if(selectedDelivery()!=='ug')return {date:'',time:''};return {date:el('orderUGDate').value,time:el('orderUGTime').value};}
+ function validUG(){const {date,time}=ugSelection();const now=ugNow();return Boolean(date&&time&&ugDays(now).includes(date)&&ugSlots(date,now).includes(time));}
+ function ugSummary(data){return data.ugDate&&data.ugTime?ugDayFormat.format(new Date(data.ugDate+'T12:00:00Z'))+' · '+ugTimeLabel(data.ugTime):'';}
  function selectedBank(){return banks.find(b=>b.id===form.querySelector('input[name="orderBank"]:checked')?.value);}
  function releaseReceipt(){receiptVersion++;if(receiptUrl)URL.revokeObjectURL(receiptUrl);receiptUrl='';receiptFile=null;receiptLoading=false;el('orderReceiptPreview').hidden=true;el('orderReceiptPreview').removeAttribute('src');}
  function invalidateShare(){generation++;shareFile=null;shareMessage='';if(shareUrl)URL.revokeObjectURL(shareUrl);shareUrl='';el('orderSharePreview').removeAttribute('src');el('orderSharePreview').hidden=true;el('orderSharePanel').hidden=true;el('orderShareStatus').textContent='';el('orderShare').disabled=true;el('orderDownload').disabled=true;}
@@ -66,7 +78,7 @@
  function renderDelivery(){
   const delivery=selectedDelivery();
   el('orderDeliveryCost').textContent=delivery==='ug'?'Gratis':delivery==='servientrega'?money(SHIPPING_FEE):delivery==='indrive'?'Por coordinar':'Selecciona entrega';
-  el('orderUGNote').hidden=delivery!=='ug';
+  el('orderUGNote').hidden=delivery!=='ug';renderUGSchedule();
   if(el('orderProvincePicker'))el('orderProvincePicker').hidden=delivery!=='servientrega';
   if(delivery==='servientrega')renderProvinces();
   el('orderDeliveryNote').textContent=delivery==='indrive'?'Costo según tu ubicación dentro de Guayaquil. Se coordina después y no se suma al depósito.':delivery==='servientrega'?'El envío a otra provincia cuesta '+money(SHIPPING_FEE)+' y está incluido en el total a depositar.':delivery==='ug'?'Entrega gratis.':'Selecciona una modalidad de entrega para calcular el total.';
@@ -92,11 +104,12 @@
    if(!value)continue;const row=document.createElement('div');row.className='bank-data';const part=document.createElement('div'),caption=document.createElement('small'),strong=document.createElement('strong');caption.textContent=label;strong.textContent=value;part.append(caption,strong);const copy=document.createElement('button');copy.type='button';copy.textContent='Copiar';copy.setAttribute('aria-label','Copiar '+label);copy.onclick=()=>copyValue(value,copy);row.append(part,copy);host.append(row);
   }
  }
- function refreshButton(){el('orderPrepare').disabled=submitted||preparing||receiptLoading||!receiptFile||!banks.length||!selectedBank()||!selectedDelivery()||(selectedDelivery()==='servientrega'&&!province)||!orderLines.length;}
+ function refreshButton(){el('orderPrepare').disabled=submitted||preparing||receiptLoading||!receiptFile||!banks.length||!selectedBank()||!selectedDelivery()||(selectedDelivery()==='servientrega'&&!province)||(selectedDelivery()==='ug'&&!validUG())||!orderLines.length;}
  function validateForm(){
   if(!form.reportValidity()){status('Completa los campos obligatorios.');return false;}
   if(!/^\d{10}$/.test(el('orderIdNumber').value.trim())){status('Ingresa una cédula de 10 dígitos.');return false;}
   const phone=el('orderPhone').value.replace(/\D/g,'');if(phone.length<9||phone.length>15){status('Ingresa un número de WhatsApp válido.');return false;}
+  if(selectedDelivery()==='ug'&&!validUG()){renderUGSchedule();status('Selecciona un día y una hora disponibles para la UG.');refreshButton();return false;}
   if(selectedDelivery()==='servientrega'&&!PROVINCES.includes(province)){status('Selecciona la provincia de destino.');return false;}
   if(!receiptFile||!selectedBank()||!selectedDelivery()){status('Selecciona la cuenta, la entrega y el comprobante.');return false;}
   if(!el('orderNames').value.trim()||!el('orderSurnames').value.trim()){status('Ingresa tus nombres y apellidos.');return false;}
@@ -129,7 +142,7 @@
   function text(value,font='26px Arial',color='#292723',x=margin,max=content,lineHeight=35){ctx.font=font;const lines=wrapText(ctx,value,max);for(const line of lines){const py=y;operations.push(c=>{c.font=font;c.fillStyle=color;c.textBaseline='top';c.fillText(line,x,py);});y+=lineHeight;}}
   function divider(){const py=y;y+=23;operations.push(c=>{c.strokeStyle='#d9d1c6';c.lineWidth=2;c.beginPath();c.moveTo(margin,py);c.lineTo(W-margin,py);c.stroke();});}
   text('Abi´ S DENIM','bold 46px Georgia','#30251d',margin,content,58);text(original?'PEDIDO '+data.id:'SOLICITUD DE PEDIDO','bold 28px Arial','#73503f');text(original?'Pago pendiente de verificación':'Disponibilidad y envío por confirmar','bold 25px Arial','#9a5428');y+=12;divider();
-  if(original){text('DATOS DE COMPRA','bold 27px Arial');text(data.names+' '+data.surnames);text('Cédula: '+data.idNumber);text('WhatsApp: '+data.phone);text('Banco: '+data.bank.name);text('Entrega: '+data.delivery);if(data.province)text('Provincia: '+data.province);y+=12;divider();}
+  if(original){text('DATOS DE COMPRA','bold 27px Arial');text(data.names+' '+data.surnames);text('Cédula: '+data.idNumber);text('WhatsApp: '+data.phone);text('Banco: '+data.bank.name);text('Entrega: '+data.delivery);if(data.province)text('Provincia: '+data.province);if(data.ugDate&&data.ugTime)text('Horario UG: '+ugSummary(data));y+=12;divider();}
   text('PRENDAS','bold 30px Arial');y+=8;
   for(const [i,row] of data.lines.entries()){
    const top=y,thumb=thumbs[i],x=thumb?margin+130:margin,max=W-margin-x;
@@ -170,13 +183,14 @@
  }
  function orderCode(id){return 'ABI-'+id.replace(/-/g,'').slice(0,12).toUpperCase();}
  function setFormLocked(locked){
-  for(const field of form.querySelectorAll('input,button'))field.disabled=locked;
+  for(const field of form.querySelectorAll('input,button,select'))field.disabled=locked;
   el('orderBack').disabled=locked&&submitting;el('orderClose').disabled=locked&&submitting;
-  if(!locked)refreshButton();
+  if(!locked){renderUGSchedule();refreshButton();}
  }
  async function saveOnlineOrder(data,original){
   const receipt=await receiptForOrder(original);
   const payload={id:data.uuid,customer_names:data.names,customer_surnames:data.surnames,customer_id:data.idNumber,customer_phone:data.phone,bank:data.bank.id,delivery:data.method,province:data.province||null,items:data.lines.map(x=>({product_id:x.id,size:x.size,color:x.color,quantity:x.qty,expected_price:x.price})),receipt_jpeg:receipt};
+  if(data.method==='ug'){payload.ug_date=data.ugDate;payload.ug_time=data.ugTime+':00';}
   const client=createAbisClient(false);
   const {error}=await client.from('abis_orders').insert(payload);
   if(error&&error.code!=='23505')throw Error(['PGRST205','42P01','42501'].includes(error.code)?'El registro de pedidos todavía no está disponible. Contacta a la tienda por WhatsApp y conserva tu comprobante.':(error.code==='P0001'?error.message:'No se pudo guardar el pedido. Revisa tu conexión y vuelve a intentar.'));
@@ -198,7 +212,7 @@
    '*ENTREGA Y PAGO*',
    'Banco: '+data.bank.name,
    'Entrega: '+data.delivery,
-   ...(data.province?['Provincia: '+data.province]:[]),
+   ...(data.province?['Provincia: '+data.province]:[]),...(data.ugDate&&data.ugTime?['Horario UG: '+ugSummary(data)]:[]),
    '','*RESUMEN DE COMPRA*',
    'Subtotal de productos: *'+money(data.subtotal)+'*',
    deliverySummary(data),
@@ -217,12 +231,12 @@
  el('orderProvinceSearch')?.addEventListener('keydown',e=>{if(e.key==='Enter')e.preventDefault();});
  el('orderProvinceMore')?.addEventListener('click',()=>{provinceExpanded=!provinceExpanded;renderProvinces();});
  form.addEventListener('input',e=>{if(e.target===receiptInput||e.target===el('orderProvinceSearch'))return;invalidateShare();status();refreshButton();});
- form.addEventListener('change',e=>{if(e.target.name==='orderDelivery')renderDelivery();if(e.target.name==='orderBank')renderBankDetails();if(e.target!==receiptInput&&e.target!==el('orderProvinceSearch')){invalidateShare();refreshButton();}});
+ form.addEventListener('change',e=>{if(e.target.name==='orderDelivery')renderDelivery();if(e.target===el('orderUGDate'))renderUGTimes();if(e.target.name==='orderBank')renderBankDetails();if(e.target!==receiptInput&&e.target!==el('orderProvinceSearch')){invalidateShare();refreshButton();}});
  form.addEventListener('submit',async e=>{
   e.preventDefault();if(submitted||submitting||preparing||!validateForm())return;
   const original=receiptFile;
-  const data={names:el('orderNames').value.trim(),surnames:el('orderSurnames').value.trim(),idNumber:el('orderIdNumber').value.trim(),phone:el('orderPhone').value.trim(),delivery:deliveryLabels[selectedDelivery()],method:selectedDelivery(),province:selectedDelivery()==='servientrega'?province:'',fee:deliveryFee(),bank:selectedBank(),lines:orderLines.map(x=>({...x})),subtotal:orderSubtotal,total:orderTotal};
-  const key=JSON.stringify([data.names,data.surnames,data.idNumber,data.phone,data.method,data.province,data.bank.id,signature(data.lines),receiptVersion]);
+  const data={names:el('orderNames').value.trim(),surnames:el('orderSurnames').value.trim(),idNumber:el('orderIdNumber').value.trim(),phone:el('orderPhone').value.trim(),delivery:deliveryLabels[selectedDelivery()],method:selectedDelivery(),province:selectedDelivery()==='servientrega'?province:'',ugDate:ugSelection().date,ugTime:ugSelection().time,fee:deliveryFee(),bank:selectedBank(),lines:orderLines.map(x=>({...x})),subtotal:orderSubtotal,total:orderTotal};
+  const key=JSON.stringify([data.names,data.surnames,data.idNumber,data.phone,data.method,data.province,data.ugDate,data.ugTime,data.bank.id,signature(data.lines),receiptVersion]);
   if(!submissionId||submissionKey!==key){submissionId=crypto.randomUUID();submissionKey=key;}
   data.uuid=submissionId;data.id=orderCode(submissionId);
   invalidateShare();const version=generation;submitting=true;preparing=true;setFormLocked(true);status('Enviando los datos y el comprobante de forma privada…');
