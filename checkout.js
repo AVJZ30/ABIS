@@ -189,7 +189,6 @@
    'Importe: *'+money(round(x.qty*x.price))+'*',''
   ]);
   return [
-   '¡Hola, Abi´ S DENIM!','',
    '*PEDIDO '+data.id+'*','',
    '*DATOS DEL CLIENTE*',
    'Nombre: '+data.names+' '+data.surnames,
